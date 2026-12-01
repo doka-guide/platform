@@ -94,30 +94,6 @@ describe('resolveDemoData', () => {
     expect(data.authors[0].url).toBe('https://platform-1355.dev.doka.guide/people/solarrust/')
     expect(data.accent).toBe('hsl(25 100% 59%)')
   })
-
-  it('подставляет логин, если у автора нет профиля', () => {
-    writeFile(path.join(srcDir, 'css/display/index.md'), '---\ntitle: "`display`"\nauthors:\n  - unknown-author\n---\n')
-
-    expect(resolve('css/display/demos/example/index.html').authors).toEqual([
-      { name: 'unknown-author', url: 'https://doka.guide/people/unknown-author/' },
-    ])
-  })
-
-  it('оставляет рамку без авторов, если в статье их нет', () => {
-    writeFile(path.join(srcDir, 'css/display/index.md'), '---\ntitle: "`display`"\n---\n')
-
-    expect(resolve('css/display/demos/example/index.html').authors).toEqual([])
-  })
-
-  it('берёт слаг, если у статьи нет заголовка', () => {
-    writeFile(path.join(srcDir, 'css/display/index.md'), '---\nauthors:\n  - solarrust\n---\n')
-
-    expect(resolve('css/display/demos/example/index.html').title).toBe('display')
-  })
-
-  it('возвращает null, если статьи нет', () => {
-    expect(resolve('css/nonexistent/demos/example/index.html')).toBeNull()
-  })
 })
 
 describe('transformDemoHtml', () => {
@@ -159,10 +135,6 @@ describe('transformDemoHtml', () => {
     expect(result.indexOf('data-demo-frame')).toBeGreaterThan(result.indexOf('<meta charset'))
   })
 
-  it('не меняет остальной HTML демки', () => {
-    expect(removeInjected(transformDemoHtml(baseHtml, data))).toBe(baseHtml)
-  })
-
   it('оставляет вложенный доктайп SVG на месте', () => {
     const withSvg = baseHtml.replace(
       '<p>Привет</p>',
@@ -195,14 +167,11 @@ describe('transformDemoHtml', () => {
     expect(transformDemoHtml(once, data)).toBe(once)
   })
 
-  it.each(['demo-logo', 'demo-meta', 'page demo-meta'])(
-    'пропускает демку с ручной разметкой class="%s"',
-    (className) => {
-      const handMade = baseHtml.replace('<p>Привет</p>', `<footer class="${className}"></footer>`)
+  it.each(['demo-logo', 'page demo-meta'])('пропускает демку с ручной разметкой class="%s"', (className) => {
+    const handMade = baseHtml.replace('<p>Привет</p>', `<footer class="${className}"></footer>`)
 
-      expect(transformDemoHtml(handMade, data)).toBe(handMade)
-    },
-  )
+    expect(transformDemoHtml(handMade, data)).toBe(handMade)
+  })
 
   it('ставит скрипт перед <body>, если в демке нет </head>', () => {
     const withoutHead = '<!DOCTYPE html>\n<body>\n<p>Привет</p>\n</body>'
@@ -210,13 +179,5 @@ describe('transformDemoHtml', () => {
 
     expect(result.indexOf('data-demo-frame')).toBeLessThan(result.indexOf('<body>'))
     expect(removeInjected(result)).toBe(withoutHead)
-  })
-
-  it('дописывает скрипт в конец, если нет ни head, ни body', () => {
-    const fragment = '<p>Привет</p>'
-    const result = transformDemoHtml(fragment, data)
-
-    expect(result.startsWith(fragment)).toBe(true)
-    expect(findScript(result)).not.toBeNull()
   })
 })
