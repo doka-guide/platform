@@ -1,6 +1,7 @@
 const { contentRepLink } = require('../../config/constants')
 const { getBadge } = require('../libs/badge-constructor/badge-constructor')
 const { getRole } = require('../libs/role-constructor/role-constructor')
+const { getPersonLink } = require('../libs/person-link/person-link')
 
 module.exports = {
   layout: 'base.njk',
@@ -36,22 +37,9 @@ module.exports = {
       return person.data.url
     },
 
-    behanceId: function (data) {
+    ownLink: function (data) {
       const { person } = data
-      const pattern = new RegExp('^(http|https)://(www.)?behance.net/')
-      return person.data.url?.replace(pattern, '')
-    },
-
-    twitterId: function (data) {
-      const { person } = data
-      const pattern = new RegExp('^(http|https)://(www.)?twitter.com/')
-      return person.data.url?.replace(pattern, '')
-    },
-
-    telegramId: function (data) {
-      const { person } = data
-      const pattern = new RegExp('^(http|https)://(www.)?t.me/')
-      return person.data.url?.replace(pattern, '')
+      return getPersonLink(person.data.url, person.fileSlug)
     },
 
     badges: function (data) {
