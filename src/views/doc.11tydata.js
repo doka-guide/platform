@@ -3,6 +3,7 @@ const { baseUrl } = require('../../config/constants')
 const { titleFormatter } = require('../libs/title-formatter/title-formatter')
 const roleCollection = require('../libs/role-constructor/collection.json')
 const transformArticleData = require('../scripts/modules/transform-article-data.js')
+const { getBaseline } = require('../libs/baseline/baseline')
 
 function getPersons(personGetter) {
   return function (data) {
@@ -32,24 +33,6 @@ function getPopulatedPersons(personKey) {
 
 function hasTag(tags, tag) {
   return (tags || []).includes(tag)
-}
-
-function assignGreaterValue(map, list_, key) {
-  const list = Array.isArray(list_) ? list_ : [list_]
-  list.forEach((item) => {
-    if (item.versions[key] === null) {
-      map.versions[key] = null
-      map.date = null
-    } else if (
-      map.versions[key] !== null &&
-      !Number.isNaN(item.versions[key]) &&
-      Number(item.versions[key]) > map.versions[key]
-    ) {
-      map.versions[key] = Number(item.versions[key])
-      map.date = item.date
-    }
-  })
-  return map
 }
 
 const asyncFilter = async (arr, predicate) => {
@@ -275,108 +258,14 @@ module.exports = {
 
     baseline: function (data) {
       const { doc, collections, hasBaseline } = data
-      const { webFeatures } = collections
-      if (hasBaseline) {
-        const browsersKeys = ['chrome', 'edge', 'firefox', 'safari']
-        const baselineTypes = ['high', 'low', false, undefined]
-        const types = ['widely', 'newly', 'limited', 'unknown', 'depricated']
-        const groups = doc.data.baseline
-          .filter((g) => webFeatures[g.group])
-          .map((g) => {
-            let wfKey = g.group
-            const item = webFeatures[wfKey]
-            const groupInfo = { index: 0, status: types[0], name: '', id: g.group }
-
-            let { kind, status, discouraged, name } = item
-            if (kind !== 'feature') {
-              if (kind === 'move') {
-                wfKey = item.redirect_target
-              } else if (kind === 'split') {
-                wfKey = item.redirect_targets.find((target) => webFeatures[target].status)
-              }
-              status = webFeatures[wfKey].status
-              discouraged = webFeatures[wfKey].discouraged
-              name = webFeatures[wfKey].name
-            }
-
-            const compatData = status.by_compat_key
-            const baselineType = status.baseline
-            let bTypeIndex = baselineTypes.findIndex((t) => t === baselineType)
-
-            if (bTypeIndex === 2 && discouraged !== undefined) {
-              bTypeIndex = 4
-            }
-
-            if (bTypeIndex > groupInfo.index) {
-              groupInfo.index = bTypeIndex
-              groupInfo.status = types[bTypeIndex]
-            }
-
-            groupInfo.name = name
-
-            const supportedFeatKeys = Object.keys(compatData)
-            const featKeys = Object.values(g.features) ?? []
-            groupInfo.supports = featKeys
-              .filter((featKey) => supportedFeatKeys.includes(featKey))
-              .map((featKey) => {
-                const featData = compatData[featKey]
-                const featSupport = featData.support
-                const date = featData.baseline_high_date ?? featData.baseline_low_date
-
-                const featBrowsersKeys = Object.keys(featSupport)
-                return browsersKeys.reduce(
-                  (acc, browsersKey) => {
-                    if (featBrowsersKeys.includes(browsersKey)) {
-                      acc.versions[browsersKey] = featSupport[browsersKey]
-                    }
-                    return acc
-                  },
-                  {
-                    versions: { chrome: null, edge: null, firefox: null, safari: null },
-                    date,
-                  },
-                )
-              })
-
-            return groupInfo
-          })
-
-        const { status, date, versions } = groups.reduce(
-          (map, groupInfo) => {
-            if (groupInfo.index > map.index) {
-              map.index = groupInfo.index
-              map.status = groupInfo.status
-            }
-
-            for (const browserKey of browsersKeys) {
-              assignGreaterValue(map, groupInfo.supports, browserKey)
-            }
-
-            return map
-          },
-          {
-            index: 0,
-            status: types[0],
-            date: null,
-            versions: { chrome: 0, edge: 0, firefox: 0, safari: 0 },
-          },
-        )
-
-        const versionsStrValue = Object.keys(versions).reduce((map, browserKey) => {
-          if (versions[browserKey]) {
-            map[browserKey] = `${versions[browserKey]}`
-          }
-          return map
-        }, {})
-
-        return {
-          groups,
-          status,
-          date,
-          versions: JSON.stringify(versionsStrValue),
-        }
+      if (!hasBaseline) {
+        return {}
       }
-      return {}
+      const baseline = getBaseline(doc.data.baseline, collections.webFeatures)
+      if (!baseline) {
+        return {}
+      }
+      return { ...baseline, versions: JSON.stringify(baseline.versions) }
     },
 
     documentTitle: function (data) {
