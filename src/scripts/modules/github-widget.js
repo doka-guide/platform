@@ -7,7 +7,7 @@ const STORAGE_KEY = 'github-widget-stars'
 const CACHE_TTL = 60 * 60 * 1000
 const LOADED_CLASS = 'github-widget--loaded'
 
-export function formatStars(count) {
+function formatStars(count) {
   if (count < 1000) {
     return String(count)
   }
@@ -16,31 +16,12 @@ export function formatStars(count) {
   return `${thousands}к`
 }
 
-function isStarsCount(value) {
-  return Number.isInteger(value) && value >= 0
-}
-
-function readCache(storage) {
-  try {
-    // Пустой кеш — это null
-    return JSON.parse(storage.getItem(STORAGE_KEY)) ?? {}
-  } catch {
-    // Испорченный кеш или localStorage недоступен в приватном режиме
-    return {}
-  }
-}
-
-function writeCache(storage, cache) {
-  try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(cache))
-  } catch {
-    // Без кеша виджет тоже работает, просто запросит число снова
-  }
-}
-
+// Если localStorage закрыт настройками браузера, ошибку бросает уже обращение к нему.
+// Тогда виджет остаётся круглой ссылкой на репозиторий, этого достаточно
 export async function loadStars(apiUrl, onCount, { request = fetch, storage = localStorage, now = Date.now() } = {}) {
-  const cache = readCache(storage)
-  const hasCount = isStarsCount(cache.count)
+  // Пустой кеш — это null
+  const cache = JSON.parse(storage.getItem(STORAGE_KEY)) ?? {}
+  const hasCount = Number.isInteger(cache.count)
   if (hasCount) {
     onCount(cache.count)
   }
@@ -56,16 +37,12 @@ export async function loadStars(apiUrl, onCount, { request = fetch, storage = lo
     // Пока лимит не сбросился, каждый запрос получит тот же отказ. Время сброса
     // GitHub присылает в секундах, без него ждём обычный час
     const reset = Number(response.headers.get('x-ratelimit-reset')) * 1000
-    writeCache(storage, { ...cache, retryAt: reset > now ? reset : now + CACHE_TTL })
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...cache, retryAt: reset > now ? reset : now + CACHE_TTL }))
     throw new Error(`GitHub ответил ${response.status}`)
   }
 
   const { stargazers_count: count } = await response.json()
-  if (!isStarsCount(count)) {
-    throw new Error('В ответе GitHub нет числа звёзд')
-  }
-
-  writeCache(storage, { count, savedAt: now })
+  storage.setItem(STORAGE_KEY, JSON.stringify({ count, savedAt: now }))
   onCount(count)
 }
 

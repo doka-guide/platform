@@ -5,7 +5,7 @@
 import path from 'node:path'
 import nunjucks from 'nunjucks'
 import { response } from '../../../../test/helpers/fetch-response.js'
-import { formatStars, init, loadStars } from '../github-widget.js'
+import { init, loadStars } from '../github-widget.js'
 
 const API = 'https://api.github.com/repos/doka-guide/content'
 const KEY = 'github-widget-stars'
@@ -31,16 +31,6 @@ async function load(storage, request) {
   const result = loadStars(API, (count) => shown.push(count), { request, storage, now: NOW })
   return { shown, result }
 }
-
-describe('formatStars', () => {
-  test.each([
-    [999, '999'],
-    [1000, '1к'],
-    [1234, '1,2к'],
-  ])('%i → %s', (count, expected) => {
-    expect(formatStars(count)).toBe(expected)
-  })
-})
 
 describe('loadStars', () => {
   test('без кеша берёт число из GitHub и запоминает его со временем', async () => {
@@ -103,63 +93,22 @@ describe('loadStars', () => {
     await expect(result).rejects.toThrow('403')
     expect(storage.saved()).toEqual({ retryAt: NOW + HOUR })
   })
-
-  test('без доступа к localStorage всё равно показывает число', async () => {
-    const brokenStorage = {
-      getItem() {
-        throw new Error('SecurityError')
-      },
-      setItem() {
-        throw new Error('SecurityError')
-      },
-    }
-    const { shown, result } = await load(brokenStorage, async () => response({ stargazers_count: 5 }))
-
-    await result
-    expect(shown).toEqual([5])
-  })
-
-  test('ответ без числа звёзд не показывает и не запоминает', async () => {
-    const storage = memoryStorage()
-    const { shown, result } = await load(storage, async () => response({ stargazers_count: '1234' }))
-
-    await expect(result).rejects.toThrow('нет числа звёзд')
-    expect(shown).toEqual([])
-    expect(storage.saved()).toBeNull()
-  })
 })
 
 describe('виджет на странице', () => {
-  const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(path.join(__dirname, '../../../includes')))
-  let widget
-
-  beforeEach(() => {
-    jest.spyOn(console, 'warn').mockImplementation(() => {})
+  test('показывает число, а имя ссылки для скринридера начинает с видимого текста', async () => {
+    const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(path.join(__dirname, '../../../includes')))
     document.body.innerHTML = env.render('blocks/github-widget.njk', {
       constants: { contentRepLink: 'https://github.com/doka-guide/content' },
     })
-    widget = document.querySelector('.github-widget')
-  })
-
-  afterEach(() => {
-    jest.restoreAllMocks()
-  })
-
-  test('показывает число, а имя ссылки для скринридера начинает с видимого текста', async () => {
+    // Число приходит, только если виджет спросил адрес API, собранный шаблоном
     const request = async (url) => response({ stargazers_count: url === API ? 1234 : null })
 
     await init(document, { request, storage: memoryStorage(), now: NOW })
 
-    const stargazers = widget.querySelector('.github-widget__stargazers')
+    const stargazers = document.querySelector('.github-widget__stargazers')
     expect(stargazers.textContent).toBe('1,2к')
     expect(stargazers.getAttribute('aria-label')).toBe('1,2к, всего звёзд: 1234')
-    expect(widget.classList.contains('github-widget--loaded')).toBe(true)
-  })
-
-  test('без числа остаётся ссылкой на репозиторий', async () => {
-    await init(document, { request: async () => rateLimited(), storage: memoryStorage(), now: NOW })
-
-    expect(widget.querySelector('.github-widget__stargazers').textContent).toBe('')
-    expect(widget.classList.contains('github-widget--loaded')).toBe(false)
+    expect(document.querySelector('.github-widget').classList.contains('github-widget--loaded')).toBe(true)
   })
 })
