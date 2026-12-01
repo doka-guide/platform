@@ -49,21 +49,17 @@
 }
 
 .github-widget__stargazers {
-  display: flex;
+  display: none;
   align-items: center;
   border-radius: 0 2em 2em 0;
   border-left: none;
 }
 
-.github-widget__stargazers[hidden] {
-  display: none;
+.github-widget--loaded .github-widget__stargazers {
+  display: flex;
 }
 
-.github-widget:hover .github-widget__repository {
-  background-color: transparent;
-}
-
-.github-widget:hover .github-widget__repository:hover,
+.github-widget__repository:hover,
 .github-widget__stargazers:hover {
   background-color: hsl(0 0% var(--bg-hover-lightness));
 }

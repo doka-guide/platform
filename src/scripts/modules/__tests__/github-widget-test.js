@@ -56,42 +56,58 @@ describe('formatStars', () => {
   })
 })
 
+const NOW = Date.UTC(2026, 11, 1, 12)
+const HOUR = 60 * 60 * 1000
+
+function cached(count, savedAt) {
+  return memoryStorage({ 'github-widget-stars': JSON.stringify({ count, savedAt }) })
+}
+
 describe('getStarsCount', () => {
-  test('берёт число из ответа GitHub и запоминает его', async () => {
+  test('берёт число из ответа GitHub и запоминает его со временем', async () => {
     const request = jest.fn(async () => response({ stargazers_count: 1234 }))
     const storage = memoryStorage()
 
-    await expect(getStarsCount(API, { request, storage })).resolves.toBe(1234)
+    await expect(getStarsCount(API, { request, storage, now: NOW })).resolves.toBe(1234)
     expect(request).toHaveBeenCalledWith(API)
-    expect(storage.data['github-widget-stars']).toBe('1234')
+    expect(JSON.parse(storage.data['github-widget-stars'])).toEqual({ count: 1234, savedAt: NOW })
   })
 
-  test('повторно в сессии не ходит в GitHub', async () => {
+  test('в течение часа не ходит в GitHub повторно', async () => {
     const request = jest.fn()
-    const storage = memoryStorage({ 'github-widget-stars': '1234' })
 
-    await expect(getStarsCount(API, { request, storage })).resolves.toBe(1234)
+    await expect(getStarsCount(API, { request, storage: cached(1234, NOW - HOUR + 1), now: NOW })).resolves.toBe(1234)
     expect(request).not.toHaveBeenCalled()
+  })
+
+  test('через час запрашивает число заново', async () => {
+    const request = jest.fn(async () => response({ stargazers_count: 1300 }))
+    const storage = cached(1234, NOW - HOUR)
+
+    await expect(getStarsCount(API, { request, storage, now: NOW })).resolves.toBe(1300)
+    expect(request).toHaveBeenCalledTimes(1)
   })
 
   test('ноль звёзд в кеше — это число, а не пустой кеш', async () => {
     const request = jest.fn()
 
-    await expect(getStarsCount(API, { request, storage: memoryStorage({ 'github-widget-stars': '0' }) })).resolves.toBe(
-      0,
-    )
+    await expect(getStarsCount(API, { request, storage: cached(0, NOW), now: NOW })).resolves.toBe(0)
     expect(request).not.toHaveBeenCalled()
   })
 
-  test('мусор в кеше не выдаёт за число и идёт в GitHub', async () => {
+  test.each([
+    ['не JSON', 'NaN'],
+    ['без числа', JSON.stringify({ count: '1234', savedAt: NOW })],
+    ['без времени', JSON.stringify({ count: 1234 })],
+  ])('кеш %s не выдаёт за число и идёт в GitHub', async (_, saved) => {
     const request = jest.fn(async () => response({ stargazers_count: 5 }))
-    const storage = memoryStorage({ 'github-widget-stars': 'NaN' })
+    const storage = memoryStorage({ 'github-widget-stars': saved })
 
-    await expect(getStarsCount(API, { request, storage })).resolves.toBe(5)
+    await expect(getStarsCount(API, { request, storage, now: NOW })).resolves.toBe(5)
     expect(request).toHaveBeenCalledTimes(1)
   })
 
-  test('без доступа к sessionStorage всё равно отдаёт число', async () => {
+  test('без доступа к localStorage всё равно отдаёт число', async () => {
     const request = jest.fn(async () => response({ stargazers_count: 5 }))
 
     await expect(getStarsCount(API, { request, storage: brokenStorage })).resolves.toBe(5)
@@ -129,16 +145,22 @@ describe('виджет на странице', () => {
     expect(widget.querySelector('.github-widget__stargazers').getAttribute('href')).toBe(`${REPO}/stargazers`)
   })
 
-  test('до ответа GitHub ссылки на звёзды не видно, а у ссылки на репозиторий есть имя', () => {
+  test('до ответа GitHub виджет не в состоянии с числом, а у ссылки на репозиторий есть имя', () => {
     const widget = renderWidget()
     const repository = widget.querySelector('.github-widget__repository')
 
-    expect(widget.querySelector('.github-widget__stargazers').hidden).toBe(true)
     expect(widget.classList.contains('github-widget--loaded')).toBe(false)
     expect(repository.querySelector('.visually-hidden').textContent).toBe('Репозиторий контента Доки на GitHub')
   })
 
-  test('показывает число звёзд и называет его полностью для скринридера', async () => {
+  test('видимая подпись «Звёзд» входит в имя ссылки на репозиторий', () => {
+    const label = renderWidget().querySelector('.github-widget__label')
+
+    expect(label.textContent).toBe('Звёзд')
+    expect(label.hasAttribute('aria-hidden')).toBe(false)
+  })
+
+  test('показывает число звёзд, а имя ссылки начинает с видимого текста', async () => {
     const widget = renderWidget()
     const request = jest.fn(async () => response({ stargazers_count: 1234 }))
 
@@ -146,9 +168,8 @@ describe('виджет на странице', () => {
 
     const stargazers = widget.querySelector('.github-widget__stargazers')
     expect(request).toHaveBeenCalledWith(API)
-    expect(stargazers.hidden).toBe(false)
     expect(stargazers.textContent).toBe('1,2к')
-    expect(stargazers.getAttribute('aria-label')).toBe('Звёзд у репозитория на GitHub: 1234')
+    expect(stargazers.getAttribute('aria-label')).toBe('1,2к, всего звёзд: 1234')
     expect(widget.classList.contains('github-widget--loaded')).toBe(true)
   })
 
@@ -161,8 +182,8 @@ describe('виджет на странице', () => {
     await init(document, { request, storage: memoryStorage() })
 
     const stargazers = widget.querySelector('.github-widget__stargazers')
-    expect(stargazers.hidden).toBe(true)
     expect(stargazers.textContent).toBe('')
+    expect(stargazers.hasAttribute('aria-label')).toBe(false)
     expect(widget.classList.contains('github-widget--loaded')).toBe(false)
     expect(console.warn).toHaveBeenCalled()
   })
