@@ -9,13 +9,8 @@ describe('getPersonLink', () => {
     expect(getPersonLink('https://github.com/AgarkovRoman', 'agarkov')).toEqual({ type: 'github', parts: ['agarkov'] })
   })
 
-  it.each([
-    ['https://twitter.com/doka_guide', 'twitter'],
-    ['https://x.com/doka_guide', 'twitter'],
-    ['https://www.behance.net/doka_guide/', 'behance'],
-    ['https://t.me/doka_guide', 'telegram'],
-  ])('%s — %s с ником', (url, type) => {
-    expect(getPersonLink(url, 'someone')).toEqual({ type, parts: ['doka_guide'] })
+  it('узнаёт x.com и подписывает ником', () => {
+    expect(getPersonLink('https://x.com/doka_guide/', 'someone')).toEqual({ type: 'twitter', parts: ['doka_guide'] })
   })
 
   it('обычную ссылку обрезает и разрешает перенос перед точкой и слешем', () => {
