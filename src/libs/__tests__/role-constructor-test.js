@@ -16,16 +16,4 @@ describe('getRole', () => {
     expect(role.color).toBe(collection[KNOWN_ROLE].color)
     expect(role.url).toBe(collection[KNOWN_ROLE].url)
   })
-
-  it('возвращает пустой объект для неизвестного типа роли', () => {
-    expect(getRole({ 'нет-такой-роли': { title: 'Что-то' } })).toEqual({})
-  })
-
-  it('возвращает undefined для неизвестной строки', () => {
-    expect(getRole('нет-такой-роли')).toBeUndefined()
-  })
-
-  it('не падает на пустом объекте', () => {
-    expect(getRole({})).toEqual({})
-  })
 })

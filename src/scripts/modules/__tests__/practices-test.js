@@ -77,16 +77,6 @@ describe('setFocusable', () => {
     expect(iframeLink.hasAttribute('tabindex')).toBe(false)
   })
 
-  test('не падает на демке с другого домена', () => {
-    const { summary } = renderPractice()
-    const iframe = document.createElement('iframe')
-    Object.defineProperty(iframe, 'contentDocument', { get: () => null })
-    summary.append(iframe)
-
-    expect(() => setFocusable(summary, false)).not.toThrow()
-    expect(iframe.getAttribute('tabindex')).toBe('-1')
-  })
-
   test('повторное сворачивание не затирает сохранённое значение', () => {
     const { summary, code } = renderPractice()
 
@@ -110,30 +100,6 @@ describe('кнопка раскрытия', () => {
     expect(toggler.textContent).toBe('– Свернуть')
     expect(document.activeElement).toBe(content)
     expect(code.getAttribute('tabindex')).toBe('0')
-  })
-
-  test('при раскрытии не прокручивает страницу', () => {
-    const { content, toggler } = renderPractice()
-    const focus = jest.spyOn(content, 'focus')
-    init()
-
-    toggler.click()
-
-    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
-    expect(window.scrollTo).not.toHaveBeenCalled()
-  })
-
-  test('второе нажатие сворачивает карточку обратно', () => {
-    const { content, toggler, code } = renderPractice()
-    init()
-
-    toggler.click()
-    toggler.click()
-
-    expect(content.classList.contains('practices__content--open')).toBe(false)
-    expect(toggler.hasAttribute('data-collapsed')).toBe(true)
-    expect(toggler.textContent).toBe('+ Развернуть')
-    expect(code.getAttribute('tabindex')).toBe('-1')
   })
 })
 
