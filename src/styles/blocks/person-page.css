@@ -82,6 +82,7 @@
 
 .person-page__description {
   margin-top: 20px;
+  max-width: 34rem;
 }
 
 .person-page__articles {
@@ -90,7 +91,7 @@
   display: grid;
   gap: var(--offset);
   grid-template-columns: minmax(min(100%, 320px), 1fr);
-  max-width: 1440px;
+  max-width: 960px;
 }
 
 .person-page__group {
@@ -139,7 +140,7 @@
 @media (width >= 1024px) {
   .person-page {
     --sidebar-size: 245px;
-    --content-max-size: 34rem;
+    --content-max-size: 36rem;
   }
 
   .person-page__avatar {
@@ -169,20 +170,15 @@
     --sidebar-size-end: 1fr;
   }
 
+  /* 300px, а не 320px: так четыре колонки помещаются на 1680px с запасом под обычный скроллбар */
   .person-page__articles {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    max-width: 1440px;
   }
 }
 
 @media (width >= 1680px) {
-  .person-page__main {
-    grid-template-areas:
-      "avatar header   ."
-      "meta   articles articles"
-      ".      footer   footer"
-  }
-
   .person-page {
-    --sidebar-size: 300px;
+    --sidebar-size: 320px;
   }
 }
