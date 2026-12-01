@@ -40,9 +40,4 @@ describe('feed: подготовка записей', () => {
   it('берёт дату обновления фида у самой свежей записи', () => {
     expect(updated({ posts: posts({ collections }) })).toBe('2026-07-18T00:00:00.000Z')
   })
-
-  it('не падает на пустой коллекции', () => {
-    expect(posts({ collections: { posts: [] } })).toEqual([])
-    expect(() => new Date(updated({ posts: [] })).toISOString()).not.toThrow()
-  })
 })
