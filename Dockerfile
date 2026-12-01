@@ -1,4 +1,4 @@
-FROM node:alpine3.16
+FROM node:26-alpine
 
 ENV PATH_TO_CONTENT=./content
 

@@ -37,6 +37,26 @@ module.exports = {
   documentTitle: 'Дока',
   documentDescription: 'Документация для разработчиков на понятном языке',
 
+  // У главной нет своего текста, поэтому её markdown-версия — справка о Доке целиком
+  markdownUrl: `${constants.baseUrl}/index.md`,
+
+  // Разметка для поисковиков и ИИ-ассистентов: кто делает сайт и где ещё его найти
+  organization: {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'Дока',
+    url: `${constants.baseUrl}/`,
+    logo: `${constants.baseUrl}/images/icons/512x512.png`,
+    description: 'Документация для разработчиков на понятном языке',
+    email: 'hi@doka.guide',
+    sameAs: [
+      'https://github.com/doka-guide',
+      'https://t.me/doka_guide',
+      'https://www.youtube.com/@doka-guide',
+      'https://x.com/doka_guide',
+    ],
+  },
+
   eleventyComputed: {
     promoData: async function (data) {
       const { collections } = data
@@ -44,18 +64,19 @@ module.exports = {
 
       const filteredPromos = await asyncFilter(promos, async (promo) => {
         const currentDate = new Date()
-        const cache = await promo.template._frontMatterDataCache
+        const cache = promo.data
         return currentDate >= new Date(cache.startDate) && currentDate <= new Date(cache.endDate)
       })
 
       const formattedPromos = await Promise.all(
         filteredPromos.map(async (promo) => {
-          const content = await promo.template.inputContent
-          const cache = await promo.template._frontMatterDataCache
+          // rawInput отдаёт текст уже без фронтматтера, поэтому прежний
+          // split по «---» больше не нужен.
+          const content = promo.rawInput ?? ''
+          const cache = promo.data
           const output = {
             color: cache.color,
             content: content
-              .split('---')[2]
               .split('\n')
               .filter((s) => s !== '')
               .join('\n'),

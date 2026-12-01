@@ -5,3 +5,9 @@ docs
 .idea
 .git*
 .vscode
+*.code-workspace
+*.sublime-workspace
+*.sublime-project
+
+# Локальный .env не должен попасть в образ: в старых копиях может остаться личный токен GitHub.
+.env
