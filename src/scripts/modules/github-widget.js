@@ -22,8 +22,8 @@ function isStarsCount(value) {
 
 function readCache(storage) {
   try {
-    const cache = JSON.parse(storage.getItem(STORAGE_KEY))
-    return cache && typeof cache === 'object' ? cache : {}
+    // Пустой кеш — это null
+    return JSON.parse(storage.getItem(STORAGE_KEY)) ?? {}
   } catch {
     // Испорченный кеш или localStorage недоступен в приватном режиме
     return {}
