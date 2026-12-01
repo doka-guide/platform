@@ -57,7 +57,7 @@
     "@babel/core": "^7.29.7",
     "@babel/preset-env": "^7.29.0",
     "@eslint/js": "^10.0.1",
-    "babel-jest": "^30.4.1",
+    "babel-jest": "^30.5.2",
     "browserslist": "^4.28.8",
     "cross-env": "^10.1.0",
     "dotenv": "^17.4.2",
@@ -78,8 +78,8 @@
     "gulp-shell": "^0.8.0",
     "html-escaper": "^3.0.3",
     "htmlnano": "^3.4.0",
-    "jest": "^30.4.2",
-    "jest-environment-jsdom": "^30.4.1",
+    "jest": "^30.5.2",
+    "jest-environment-jsdom": "^30.5.2",
     "lightningcss": "^1.33.0",
     "linkedom": "^0.18.13",
     "markdown-it": "^15.0.1",
@@ -90,11 +90,16 @@
     "simple-git-hooks": "^2.9.0",
     "stylelint": "^17.14.1",
     "stylelint-config-standard": "^40.0.0",
-    "terser": "^5.26.0",
+    "terser": "^5.51.4",
     "transliteration": "^2.3.5",
     "web-features": "^3.48.0"
   },
+  "overrides": {
+    "glob@>=9 <14.0.6": "^14.0.7",
+    "minimatch@>=7": "^11.0.10"
+  },
   "allowScripts": {
+    "@parcel/watcher": false,
     "esbuild": true,
     "fsevents": true,
     "simple-git-hooks": true,
