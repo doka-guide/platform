@@ -30,7 +30,9 @@
     "deny": [
       "Bash(rsync:*)",
       "Bash(ssh:*)",
-      "Read(./.env)"
+      "Read(./.env)",
+      "Bash(cat .env)",
+      "Bash(cat *.env)"
     ]
   }
 }
