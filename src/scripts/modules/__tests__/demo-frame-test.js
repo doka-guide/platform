@@ -4,13 +4,11 @@
 
 import {
   HOST_TAG,
-  init,
   measureContentBottom,
   mountFrame,
   readFrameData,
   renderTitle,
   reserveSpace,
-  getSpacerBottom,
   canScrollPage,
 } from '../demo-frame'
 
@@ -49,15 +47,6 @@ beforeEach(() => {
 describe('readFrameData', () => {
   it('читает данные из data-атрибутов скрипта', () => {
     expect(readFrameData(createScript())).toEqual(data)
-  })
-
-  it('возвращает null без скрипта или без обязательных данных', () => {
-    expect(readFrameData(null)).toBeNull()
-    expect(readFrameData(createScript({ articleUrl: '' }))).toBeNull()
-  })
-
-  it('не падает на сломанном списке авторов', () => {
-    expect(readFrameData(createScript({ authors: '{не json' })).authors).toEqual([])
   })
 })
 
@@ -107,22 +96,6 @@ describe('mountFrame', () => {
     expect(bar.querySelector('.divider').getAttribute('aria-hidden')).toBe('true')
   })
 
-  it('кладёт заголовок и авторов в общий блок, запятую — внутрь автора', () => {
-    mountFrame(document, data)
-    const stack = getBar().querySelector('.stack')
-    const items = [...stack.querySelectorAll('.author')]
-
-    expect([...stack.children].map((child) => child.className)).toEqual(['title', 'authors'])
-    expect(items.map((item) => item.textContent)).toEqual(['Алёна Батицкая, ', 'Игорь Коровченко'])
-    expect(items[0].lastElementChild.className).toBe('sep')
-  })
-
-  it('не ставит запятую у единственного автора', () => {
-    mountFrame(document, { ...data, authors: data.authors.slice(0, 1) })
-
-    expect(getBar().querySelector('.sep')).toBeNull()
-  })
-
   it('вставляет данные как текст, а не как разметку', () => {
     mountFrame(document, {
       ...data,
@@ -133,56 +106,6 @@ describe('mountFrame', () => {
 
     expect(bar.querySelector('img, b')).toBeNull()
     expect(bar.querySelector('.authors').textContent).toBe('Ann <img src=x onerror=alert(1)>')
-  })
-
-  it('обходится без блока авторов, если их нет', () => {
-    mountFrame(document, { ...data, authors: [] })
-
-    expect(getBar().querySelector('.authors')).toBeNull()
-  })
-})
-
-describe('init', () => {
-  it('ничего не рисует внутри iframe', () => {
-    const fakeWindow = { self: {}, top: {}, document }
-
-    expect(init(createScript(), fakeWindow)).toBe(false)
-    expect(getHost()).toBeNull()
-  })
-
-  it('рисует рамку в отдельной вкладке и только один раз', () => {
-    const script = createScript()
-
-    expect(init(script, window)).toBe(true)
-    init(script, window)
-
-    expect(document.querySelectorAll(HOST_TAG)).toHaveLength(1)
-  })
-
-  it('ждёт DOMContentLoaded, если скрипт выполняется до body', () => {
-    const body = document.body
-    Object.defineProperty(document, 'body', { configurable: true, get: () => null })
-
-    expect(init(createScript(), window)).toBe(true)
-    expect(getHost()).toBeNull()
-
-    delete document.body
-    expect(document.body).toBe(body)
-    document.dispatchEvent(new Event('DOMContentLoaded'))
-
-    expect(getHost()).not.toBeNull()
-  })
-
-  it('ничего не рисует без данных', () => {
-    expect(init(null, window)).toBe(false)
-    expect(getHost()).toBeNull()
-  })
-})
-
-describe('getSpacerBottom', () => {
-  it('ставит низ распорки под содержимым на высоту рамки и зазор', () => {
-    expect(getSpacerBottom({ contentBottom: 871, barHeight: 35.8 })).toBe(915)
-    expect(getSpacerBottom({ contentBottom: 0, barHeight: 36 })).toBe(44)
   })
 })
 

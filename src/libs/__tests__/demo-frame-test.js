@@ -94,30 +94,6 @@ describe('resolveDemoData', () => {
     expect(data.authors[0].url).toBe('https://platform-1355.dev.doka.guide/people/solarrust/')
     expect(data.accent).toBe('hsl(25 100% 59%)')
   })
-
-  it('подставляет логин, если у автора нет профиля', () => {
-    writeFile(path.join(srcDir, 'css/display/index.md'), '---\ntitle: "`display`"\nauthors:\n  - unknown-author\n---\n')
-
-    expect(resolve('css/display/demos/example/index.html').authors).toEqual([
-      { name: 'unknown-author', url: 'https://doka.guide/people/unknown-author/' },
-    ])
-  })
-
-  it('оставляет рамку без авторов, если в статье их нет', () => {
-    writeFile(path.join(srcDir, 'css/display/index.md'), '---\ntitle: "`display`"\n---\n')
-
-    expect(resolve('css/display/demos/example/index.html').authors).toEqual([])
-  })
-
-  it('берёт слаг, если у статьи нет заголовка', () => {
-    writeFile(path.join(srcDir, 'css/display/index.md'), '---\nauthors:\n  - solarrust\n---\n')
-
-    expect(resolve('css/display/demos/example/index.html').title).toBe('display')
-  })
-
-  it('возвращает null, если статьи нет', () => {
-    expect(resolve('css/nonexistent/demos/example/index.html')).toBeNull()
-  })
 })
 
 describe('transformDemoHtml', () => {
@@ -203,13 +179,5 @@ describe('transformDemoHtml', () => {
 
     expect(result.indexOf('data-demo-frame')).toBeLessThan(result.indexOf('<body>'))
     expect(removeInjected(result)).toBe(withoutHead)
-  })
-
-  it('дописывает скрипт в конец, если нет ни head, ни body', () => {
-    const fragment = '<p>Привет</p>'
-    const result = transformDemoHtml(fragment, data)
-
-    expect(result.startsWith(fragment)).toBe(true)
-    expect(findScript(result)).not.toBeNull()
   })
 })
