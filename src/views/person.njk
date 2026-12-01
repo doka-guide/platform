@@ -3,11 +3,6 @@
 {% from "blocks/person-avatar.njk" import personAvatar %}
 {% from "blocks/person-badges.njk" import personBadges %}
 
-{% set behanceRegEx = r/behance.net/g %}
-{% set githubRegEx = r/github.com/g %}
-{% set twitterRegEx = r/twitter.com/g %}
-{% set telegramRegEx = r/t.me/g %}
-
 {% set linkIcon %}
 <svg class="person-links-list__icon" width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" fill="none" xmlns="http://www.w3.org/2000/svg">
   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.005" d="M4.99431778,6.50333588 C5.21026125,6.79230539 5.48577084,7.03144389 5.80217619,7.20444305 C6.11851113,7.37749254 6.46838533,7.48037596 6.82801457,7.50614714 C7.18759354,7.53196867 7.54853014,7.48002362 7.88628596,7.35388573 C8.22409207,7.22774785 8.53082283,7.03038686 8.78571106,6.77514137 L10.294223,5.26511086 C10.7522072,4.7904529 11.0056372,4.15472502 10.9999048,3.49484672 C10.9941725,2.83497345 10.7297304,2.20375049 10.2636002,1.73713093 C9.79746999,1.27051137 9.16686173,1.00582819 8.50764203,1.0000951 C7.84842232,0.994362022 7.2133388,1.24803205 6.73916323,1.70647228 L5.87428306,2.56718967"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.005" d="M7.005667,5.49664887 C6.78969837,5.20766427 6.51419382,4.96855093 6.19780858,4.79552157 C5.88147363,4.6224922 5.53159943,4.51959872 5.17199533,4.4938225 C4.81239627,4.46804125 4.45145965,4.51997623 4.11367366,4.64610909 C3.7758927,4.77223689 3.46915691,4.96961299 3.21427371,5.22484338 L1.7057618,6.73487389 C1.24778261,7.20952682 0.994367692,7.84524966 1.00009501,8.505133 C1.00582233,9.16501634 1.27023932,9.79625943 1.73638962,10.2628588 C2.20253991,10.7294583 2.83312807,10.9941666 3.49233771,10.9999047 C4.1515524,11.0056428 4.78664094,10.7519577 5.26082154,10.2935125 L6.12067333,9.43279508"/>
@@ -27,8 +22,8 @@
 {% endset %}
 
 {% set twitterIcon %}
-<svg class="person-links-list__icon" width="13" height="11" viewBox="0 0 13 11" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <path d="M11.6691 2.62971C11.677 2.74432 11.677 2.85892 11.677 2.97459C11.677 6.49882 8.99411 10.5633 4.08828 10.5633V10.5612C2.63908 10.5633 1.21999 10.1482 0 9.36553C0.210725 9.39088 0.422507 9.40355 0.634816 9.40408C1.83579 9.40514 3.00244 9.00217 3.94727 8.26014C2.80597 8.23849 1.80516 7.49435 1.45554 6.40798C1.85533 6.48509 2.26728 6.46924 2.65968 6.36203C1.4154 6.11064 0.520211 5.0174 0.520211 3.74777C0.520211 3.73615 0.520211 3.72506 0.520211 3.71397C0.890961 3.92047 1.30607 4.03508 1.73069 4.04775C0.558765 3.26453 0.197522 1.70548 0.90522 0.486549C2.25935 2.15281 4.25728 3.16577 6.40203 3.27298C6.18708 2.34663 6.48072 1.37593 7.17363 0.724737C8.24786 -0.285053 9.93736 -0.233296 10.9471 0.840399C11.5445 0.722625 12.117 0.50345 12.6409 0.192907C12.4418 0.810295 12.0251 1.33473 11.4684 1.66798C11.9971 1.60566 12.5136 1.46412 13 1.24812C12.6419 1.7847 12.1909 2.2521 11.6691 2.62971Z" fill="#1D9BF0"/>
+<svg class="person-links-list__icon" width="11" height="11"  viewBox="0 0 1200 1227" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path fill="currentColor" d="M714.163 519.284 1160.89 0h-105.86L667.137 450.887 357.328 0H0l468.492 681.821L0 1226.37h105.866l409.625-476.152 327.181 476.152H1200L714.137 519.284h.026ZM569.165 687.828l-47.468-67.894-377.686-540.24h162.604l304.797 435.991 47.468 67.894 396.2 566.721H892.476L569.165 687.854v-.026Z"/>
 </svg>
 {% endset %}
 
@@ -99,25 +94,21 @@
         {{ personBadges(badges, badgesFields) }}
       </div>
       <ul class="base-list person-links-list font-theme font-theme--code">
-        {% if url %}
+        {% if ownLink %}
           <li class="person-links-list__item">
             <a class="person-links-list__link person-links-list__link--own link" href="{{ url }}">
-              {% if twitterRegEx.test(url) %}
+              {% if ownLink.type == 'twitter' %}
                 {{ twitterIcon | safe }}
-                <span>{{ twitterId }}</span>
-              {% elif githubRegEx.test(url) %}
+              {% elif ownLink.type == 'github' %}
                 {{ githubIcon | safe }}
-                <span>{{ personId }}</span>
-              {% elif behanceRegEx.test(url) %}
+              {% elif ownLink.type == 'behance' %}
                 {{ behanceIcon | safe }}
-                <span>{{ behanceId }}</span>
-              {% elif telegramRegEx.test(url) %}
+              {% elif ownLink.type == 'telegram' %}
                 {{ telegramIcon | safe }}
-                <span>{{ telegramId }}</span>
               {% else %}
                 {{ linkIcon | safe }}
-                <span>{{ url }}</span>
               {% endif %}
+              <span>{% for part in ownLink.parts %}{% if not loop.first %}<wbr>{% endif %}{{ part }}{% endfor %}</span>
             </a>
           </li>
         {% endif %}
@@ -126,7 +117,7 @@
             <a class="person-links-list__link link" href="{{ issuesLink }}">
               {{ githubIcon | safe }}
               {{ issuesIcon | safe }}
-              <span>{{ contributionStat.issues }} {{ contributionStat.issues | pluralize('issue', 'issues') }}</span>
+              <span>{{ contributionStat.issues }} ишью</span>
             </a>
           </li>
         {% endif %}
@@ -135,7 +126,7 @@
             <a class="person-links-list__link link" href="{{ pullRequestsLink }}">
               {{ githubIcon | safe }}
               {{ prIcon | safe }}
-              <span>{{ contributionStat.pr }} {{ contributionStat.pr | pluralize('pull request', 'pull requests') }}</span>
+              <span>{{ contributionStat.pr }} {{ contributionStat.pr | pluralize('пулреквест', 'пулреквеста', 'пулреквестов') }}</span>
             </a>
           </li>
         {% endif %}

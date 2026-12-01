@@ -1,11 +1,13 @@
-require('dotenv').config({ path: '.env' })
+// В тестах dotenv молчит: его строка про загруженные переменные попадает
+// в отчёт jest и выглядит там как сообщение упавшего теста.
+require('dotenv').config({ path: '.env', quiet: process.env.NODE_ENV === 'test' })
 
 const DEFAULT_ENVS = {
   BASE_URL: 'https://doka.guide',
   SECTIONS: 'html, css, js, a11y, tools, recipes',
   CONTENT_REP_GITHUB: 'https://github.com/doka-guide/content.git',
   CONTENT_HOT_BACKLOG: 'https://github.com/doka-guide/content/milestone/22',
-  CONTENT_REP_FOLDERS: 'html, css, js, a11y, tools, recipes, people, pages, settings, interviews',
+  CONTENT_REP_FOLDERS: 'html, css, js, a11y, tools, recipes, people, interviews, pages, specials, settings',
   PATH_TO_CONTENT: '../content',
   DOKA_ORG: 'DOKA_ORG',
   PLATFORM_REP_GITHUB_URL: 'https://github.com/doka-guide/platform',

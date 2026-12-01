@@ -27,6 +27,11 @@
   overflow: hidden;
 }
 
+/* Фокус сюда ставит только скрипт при раскрытии, чтобы таб пошёл с начала карточки. Рамка вокруг всего текста не нужна */
+.practices__content:focus {
+  outline: none;
+}
+
 .practices__content::after {
   content: " ";
   display: block;
@@ -35,8 +40,8 @@
   background:
     linear-gradient(
       180deg,
-      hsla(var(--color-base-background) / 0) 0%,
-      hsla(var(--color-base-background) / 0.67) 100%
+      hsl(var(--color-base-background) / 0) 0%,
+      hsl(var(--color-base-background) / 0.67) 100%
     );
   border-radius: 8px;
   z-index: 0;
@@ -106,6 +111,6 @@
   }
 
   .practices__content > .practices__summary {
-    grid-gap: 20px;
+    gap: 20px;
   }
 }

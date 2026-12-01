@@ -5,7 +5,7 @@ module.exports = () => {
   const md = markdownIt({
     html: true,
     breaks: true,
-    linkify: true,
+    linkify: false,
     highlight: function (str, lang) {
       const content = md.utils.escapeHtml(str)
       const LANG_ALIASES = {
@@ -37,6 +37,15 @@ module.exports = () => {
           </figcaption>
         </figure>`
       }
+    }
+
+    // markdown-it не разбирает разметку внутри html-блока,
+    // поэтому `код` и _курсив_ в заголовке <summary> рендерим вручную
+    if (blockContent.includes('<summary')) {
+      token.content = token.content.replace(
+        /(<summary[^>]*>)([\s\S]*?)(<\/summary>)/gi,
+        (match, open, text, close) => `${open}${md.renderInline(text.trim())}${close}`,
+      )
     }
 
     return defaultRenderer(tokens, idx, options, env, self)

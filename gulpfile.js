@@ -1,24 +1,28 @@
 const path = require('path')
 const fs = require('fs')
-const fsp = require('fs/promises')
-const { Transform } = require('stream')
-const { pipeline } = require('stream/promises')
+const { mkdir, rm, writeFile } = require('node:fs/promises')
 
 const gulp = require('gulp')
 const git = require('gulp-git')
 const shell = require('gulp-shell')
-const postcss = require('gulp-postcss')
-const csso = require('postcss-csso')
-const pimport = require('postcss-import')
-const minmax = require('postcss-media-minmax')
-const autoprefixer = require('autoprefixer')
-const esbuild = require('gulp-esbuild')
-const del = require('del')
-const rev = require('gulp-rev')
-const revRewrite = require('gulp-rev-rewrite')
-const puppeteer = require('puppeteer')
+// С версии 0.15 gulp-esbuild экспортирует именованные функции вместо самого
+// себя, а entryPoints и outfile стали обязательными: раньше точка входа
+// бралась из потока gulp. Без них поток молча повисает, и gulp сообщает
+// только «Did you forget to signal async completion?».
+const { gulpEsbuild } = require('gulp-esbuild')
+// gulp-rev 12 и gulp-rev-rewrite 7 собраны как ESM: при require() приезжает
+// пространство имён с __esModule, а сама функция лежит в default.
+const rev = require('gulp-rev').default
+const revRewrite = require('gulp-rev-rewrite').default
 
 const { contentRepGithub, contentRepFolders } = require(path.join(__dirname, 'config/constants'))
+const { styleEntries, bundleStyle } = require(path.join(__dirname, 'config/css'))
+const { injectDemoFrame } = require('./src/libs/demo-frame/inject-demo-frame')
+
+// Раньше здесь был пакет del. С 7-й версии он ESM-only и больше не callable
+// (экспортирует deleteAsync/deleteSync), а обе площадки вызова передавали
+// обычные пути без глобов — то есть ровно то, что умеет родной fs.rm.
+const removePaths = (paths) => Promise.all(paths.map((target) => rm(target, { recursive: true, force: true })))
 
 const cloneContent = () => git.clone(contentRepGithub)
 
@@ -31,20 +35,16 @@ const makeLinks = shell.task(`node make-links.js --default`, {
 
 // Styles
 
-const styles = () => {
-  return gulp
-    .src('src/styles/{index.css,index.sc.css,dark-theme.css}')
-    .pipe(
-      postcss([
-        pimport,
-        minmax,
-        autoprefixer,
-        csso({
-          restructure: false,
-        }),
-      ]),
-    )
-    .pipe(gulp.dest('dist/styles'))
+// lightningcss сам собирает @import, ставит префиксы и минифицирует, поэтому
+// gulp-поток здесь не нужен: точки входа известны, файлы он читает с диска.
+const styles = async () => {
+  await mkdir('dist/styles', { recursive: true })
+
+  await Promise.all(
+    styleEntries.map((entry) =>
+      writeFile(path.join('dist/styles', entry), bundleStyle(path.join('src/styles', entry))),
+    ),
+  )
 }
 
 // Scripts
@@ -53,9 +53,15 @@ const sw = () => {
   return gulp
     .src('src/sw.js')
     .pipe(
-      esbuild({
+      gulpEsbuild({
+        entryPoints: ['src/sw.js'],
+        outfile: 'sw.js',
         target: 'es2015',
         minify: true,
+        // Браузер переустанавливает воркер, только если байты sw.js поменялись. Без метки
+        // сборки офлайн-страница оставалась бы от первой установки и ссылалась бы на стили,
+        // которые следующий деплой удалил с сервера
+        banner: { js: `// ${Date.now()}` },
       }),
     )
     .pipe(gulp.dest('dist/'))
@@ -65,7 +71,9 @@ const scripts = () => {
   return gulp
     .src('src/scripts/index.js')
     .pipe(
-      esbuild({
+      gulpEsbuild({
+        entryPoints: ['src/scripts/index.js'],
+        outfile: 'index.js',
         target: 'es2015',
         bundle: true,
         minify: true,
@@ -89,10 +97,31 @@ const scripts = () => {
     .pipe(gulp.dest('dist/scripts'))
 }
 
+// Отдельная точка входа: скрипт рисует рамку демки и подключается только в демки.
+// Бандл сайта ему не нужен.
+const demoFrameScript = () => {
+  return gulp
+    .src('src/scripts/demo-frame.js')
+    .pipe(
+      gulpEsbuild({
+        entryPoints: ['src/scripts/demo-frame.js'],
+        outfile: 'demo-frame.js',
+        target: 'es2015',
+        bundle: true,
+        minify: true,
+      }),
+    )
+    .pipe(gulp.dest('dist/scripts'))
+}
+
+// Demo frame
+
+const demoFrame = () => injectDemoFrame()
+
 // Clean
 
 const clean = () => {
-  return del(['dist/styles', 'dist/scripts', 'dist/sw.js'])
+  return removePaths(['dist/styles', 'dist/scripts', 'dist/sw.js'])
 }
 
 // Cache
@@ -121,64 +150,7 @@ const cache = gulp.series(cacheHash, cacheReplace)
 
 exports.setupContent = gulp.series(cloneContent, makeLinks)
 
-exports.dropContent = () => del(['content', ...contentRepFolders.map((folder) => `src/${folder}`)])
-
-// Social cards
-
-const socialCards = async () => {
-  const browser = await puppeteer.launch({ headless: 'new' })
-  const page = await browser.newPage()
-
-  return pipeline(
-    gulp.src('dist/{a11y,css,html,js,tools,recipes}/**/index.sc.html'),
-    new Transform({
-      objectMode: true,
-      async transform(file, encoding, done) {
-        const imagePath = file.path.replace('index.sc.html', 'images/covers/')
-        if (!fs.existsSync(imagePath)) {
-          await fsp.mkdir(imagePath, { recursive: true })
-        }
-
-        await page.goto('file://' + file.path)
-
-        await page.evaluate(() => {
-          const image = document.querySelector('.social-card__image')
-          if (image) {
-            image.setAttribute('src', image.src.replace(/.*images\//, 'images/'))
-          }
-        })
-
-        await page.setViewport({
-          width: 503,
-          height: 273,
-          deviceScaleFactor: 1,
-        })
-
-        await page.screenshot({
-          path: path.join(imagePath, 'og.png'),
-          type: 'png',
-          clip: {
-            x: 0,
-            y: 0,
-            width: 503,
-            height: 273,
-          },
-        })
-
-        done()
-      },
-    }),
-  )
-    .catch(console.error)
-    .finally(async () => {
-      await page.close()
-      await browser.close()
-    })
-}
-
-// Build social cards
-
-exports.socialCards = socialCards
+exports.dropContent = () => removePaths(['content', ...contentRepFolders.map((folder) => `src/${folder}`)])
 
 // Default
-exports.default = gulp.series(clean, styles, scripts, sw, cache)
+exports.default = gulp.series(clean, styles, scripts, demoFrameScript, sw, demoFrame, cache)

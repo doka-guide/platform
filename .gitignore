@@ -3,6 +3,9 @@ dist
 
 .idea
 .vscode
+*.code-workspace
+*.sublime-workspace
+*.sublime-project
 
 # симлинки на данные репозитория контента
 a11y
@@ -23,5 +26,8 @@ interviews
 # кеш для @11ty/eleventy-cache-assets
 .cache
 .issues.json
+
+# остатки старой обёртки editorconfig-checker, которая качала бинарник сюда
+bin
 
 .env
