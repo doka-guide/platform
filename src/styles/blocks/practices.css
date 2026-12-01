@@ -27,6 +27,11 @@
   overflow: hidden;
 }
 
+/* Фокус сюда ставит только скрипт при раскрытии, чтобы таб пошёл с начала карточки. Рамка вокруг всего текста не нужна */
+.practices__content:focus {
+  outline: none;
+}
+
 .practices__content::after {
   content: " ";
   display: block;
