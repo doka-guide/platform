@@ -10,6 +10,9 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{# Пробная версия WebMCP в Chrome: без токена у страницы нет document.modelContext.
+  Действует до 30 марта 2027 года, срок проверяет src/__tests__/origin-trial-test.js #}
+<meta http-equiv="origin-trial" content="AuX3Ol0GAXvtVKOnHNxqhanhmdQgEt0HWPSZpLCEba8o8LLrIxs4l1I4c3fYit54DKLRjxqdvhGJCgAADUD6NQAAAABdeyJvcmlnaW4iOiJodHRwczovL2Rva2EuZ3VpZGU6NDQzIiwiZmVhdHVyZSI6IldlYk1DUCIsImV4cGlyeSI6MTgwNjM2NDgwMCwiaXNTdWJkb21haW4iOnRydWV9">
 <title>{{ documentTitle }}</title>
 
 {% if themeColor %}
@@ -32,6 +35,12 @@
   (function() {
     {% include "src/scripts/modules/theme-toggle.js" %}
   })()
+</script>
+<script>
+  {% include "src/scripts/modules/apple-platform.js" %}
+</script>
+<script>
+  {% include "src/scripts/modules/new-year.js" %}
 </script>
 
 <!-- 7. Preload -->
@@ -57,6 +66,10 @@
 <link rel="apple-touch-icon" href="/images/icons/180x180.png">
 <link rel="canonical" href="{{ baseUrl }}{{ page.url }}">
 <link rel="manifest" href="/manifest.json">
+<link rel="alternate" type="application/atom+xml" title="Новое в Доке" href="{{ baseUrl }}/feed/index.xml">
+{% if markdownUrl %}
+  <link rel="alternate" type="text/markdown" href="{{ markdownUrl }}">
+{% endif %}
 
 <!-- 10.1 Open Graph (and Facebook) -->
 
@@ -99,6 +112,10 @@
 
 {% if articleTag %}
   <meta property="article:tag" content="{{ articleTag }}">
+{% endif %}
+
+{% if organization %}
+  <script type="application/ld+json">{{ organization | dump | safe }}</script>
 {% endif %}
 
 {% if pageType === 'Article' %}

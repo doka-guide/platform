@@ -136,11 +136,6 @@ class Unsubscribe extends BaseComponent {
       const text = this.input.value.trim()
       this.emit(Unsubscribe.EVENTS.UNSUBSCRIBE, text)
     })
-    ;['keydown', 'keyup'].forEach((eventType) => {
-      this.input.addEventListener(eventType, (event) => {
-        event.stopPropagation()
-      })
-    })
   }
 
   clearStatus() {
@@ -375,7 +370,7 @@ async function init() {
   window.addEventListener('online', async () => {
     sendFromDb(
       dbSubscribeStoreName,
-      getPreparedSaveToServerFunction(email, hash ? 'PUT' : 'POST', hash ? inflation.profile.id : '')
+      getPreparedSaveToServerFunction(email, hash ? 'PUT' : 'POST', hash ? inflation.profile.id : ''),
     )
     closeAndDeleteDb(dbSubscribeStoreName)
   })
