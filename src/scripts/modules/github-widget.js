@@ -1,7 +1,8 @@
 // Число звёзд берётся из открытого API GitHub. Без токена оно отвечает
-// 60 раз в час на один IP, поэтому число запоминается на час для всех вкладок:
-// иначе запрос уходил бы с каждой открытой статьёй, и при активном чтении
-// или за общим офисным IP виджет быстро остался бы без числа.
+// 60 раз в час на один IP, и ответ «не изменилось» тоже расходует лимит.
+// Поэтому число запоминается для всех вкладок и показывается сразу из кеша,
+// а обновляется не чаще раза в час. Если GitHub не ответил, остаётся последнее
+// известное число: звёзды меняются медленно, а пропавшее число выглядит поломкой.
 const STORAGE_KEY = 'github-widget-stars'
 const CACHE_TTL = 60 * 60 * 1000
 const LOADED_CLASS = 'github-widget--loaded'
@@ -19,33 +20,43 @@ function isStarsCount(value) {
   return Number.isInteger(value) && value >= 0
 }
 
-function readCache(storage, now) {
+function readCache(storage) {
   try {
-    const { count, savedAt } = JSON.parse(storage.getItem(STORAGE_KEY))
-    return isStarsCount(count) && now - savedAt < CACHE_TTL ? count : null
+    const cache = JSON.parse(storage.getItem(STORAGE_KEY))
+    return cache && typeof cache === 'object' ? cache : {}
   } catch {
-    // Пустой или испорченный кеш, или localStorage недоступен в приватном режиме
-    return null
+    // Испорченный кеш или localStorage недоступен в приватном режиме
+    return {}
   }
 }
 
-function writeCache(storage, count, now) {
+function writeCache(storage, cache) {
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify({ count, savedAt: now }))
+    storage.setItem(STORAGE_KEY, JSON.stringify(cache))
   } catch {
     // Без кеша виджет тоже работает, просто запросит число снова
   }
 }
 
-export async function getStarsCount(apiUrl, { request = fetch, storage = localStorage, now = Date.now() } = {}) {
-  const cached = readCache(storage, now)
-  if (cached !== null) {
-    return cached
+export async function loadStars(apiUrl, onCount, { request = fetch, storage = localStorage, now = Date.now() } = {}) {
+  const cache = readCache(storage)
+  const hasCount = isStarsCount(cache.count)
+  if (hasCount) {
+    onCount(cache.count)
   }
 
-  // При превышении лимита GitHub отвечает 403 с объектом ошибки, а не числом
+  const isFresh = hasCount && now - cache.savedAt < CACHE_TTL
+  const isPaused = now < cache.retryAt
+  if (isFresh || isPaused) {
+    return
+  }
+
   const response = await request(apiUrl)
   if (!response.ok) {
+    // Пока лимит не сбросился, каждый запрос получит тот же отказ. Время сброса
+    // GitHub присылает в секундах, без него ждём обычный час
+    const reset = Number(response.headers.get('x-ratelimit-reset')) * 1000
+    writeCache(storage, { ...cache, retryAt: reset > now ? reset : now + CACHE_TTL })
     throw new Error(`GitHub ответил ${response.status}`)
   }
 
@@ -54,8 +65,8 @@ export async function getStarsCount(apiUrl, { request = fetch, storage = localSt
     throw new Error('В ответе GitHub нет числа звёзд')
   }
 
-  writeCache(storage, count, now)
-  return count
+  writeCache(storage, { count, savedAt: now })
+  onCount(count)
 }
 
 export async function init(doc = document, options) {
@@ -64,16 +75,19 @@ export async function init(doc = document, options) {
     return
   }
 
-  try {
-    const count = await getStarsCount(widget.dataset.apiUrl, options)
-    const stargazers = widget.querySelector('.github-widget__stargazers')
+  const stargazers = widget.querySelector('.github-widget__stargazers')
+  const show = (count) => {
     stargazers.textContent = formatStars(count)
     // Имя начинается с видимого текста, чтобы ссылку можно было назвать голосом
     stargazers.setAttribute('aria-label', `${stargazers.textContent}, всего звёзд: ${count}`)
     widget.classList.add(LOADED_CLASS)
+  }
+
+  try {
+    await loadStars(widget.dataset.apiUrl, show, options)
   } catch (error) {
-    // Без числа остаётся круглая ссылка на репозиторий, этого достаточно
-    console.warn('Не получилось узнать число звёзд репозитория контента.', error)
+    // Без числа остаётся круглая ссылка на репозиторий, с прежним числом виджет не меняется
+    console.warn('Не получилось обновить число звёзд репозитория контента.', error)
   }
 }
 
