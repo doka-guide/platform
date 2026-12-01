@@ -1,3 +1,4 @@
+const fs = require('fs')
 const path = require('path')
 const { slugify } = require('transliteration')
 const htmlnano = require('htmlnano')
@@ -25,6 +26,7 @@ const demoExternalLinkTransform = require('./src/transforms/demo-external-link-t
 const imagePlaceTransform = require('./src/transforms/image-place-transform.js')
 const detailsTransform = require('./src/transforms/details-transform.js')
 const calloutTransform = require('./src/transforms/callout-transform.js')
+const typographyTransform = require('./src/transforms/typography-transform.js')
 const { parseChangelog, enrichPost } = require('./src/libs/changelog-parser/changelog-parser.js')
 
 // Плагины 11ty 3 собраны как ESM: при require() приезжает пространство
@@ -93,9 +95,20 @@ module.exports = function (config) {
   })
 
   config.addCollection('posts', async (collectionApi) => {
-    const changeLog = await (
-      await fetch('https://raw.githubusercontent.com/doka-guide/content/main/CHANGELOG.md')
-    ).text()
+    // Ченджлог берём из той же копии контента, что и сайт, а не скачиваем с
+    // GitHub: так сборка не зависит от сети. Путь — через симлинк
+    // `src/settings`: make-links ставит его всегда, даже когда путь к контенту
+    // введён в ответ на вопрос и в PATH_TO_CONTENT не попал.
+    let changeLog
+    try {
+      changeLog = fs.readFileSync(path.join(fs.realpathSync('src/settings'), '..', 'CHANGELOG.md'), 'utf8')
+    } catch (error) {
+      // Боевая сборка без ленты новостей уезжать не должна, а локально
+      // ченджлога может не быть: контент подключён частично или не подключён.
+      if (isProdEnv) throw error
+      console.warn(`Ченджлог не прочитан, лента новостей будет пустой: ${error.message}`)
+      return []
+    }
 
     return parseChangelog(changeLog).map((post) => {
       const article = collectionApi.getFilteredByGlob(`src${new URL(post.url).pathname}*.md`)[0]
@@ -339,6 +352,8 @@ module.exports = function (config) {
       articleInlineCodeTransform,
       colorPickerTransform,
       codeClassesTransform,
+      // до codeBreakifyTransform: длина неразрывных кусков в заголовках считается с неразрывными пробелами
+      typographyTransform,
       codeBreakifyTransform,
       iframeAttrTransform,
       tableTransform,
@@ -409,6 +424,10 @@ module.exports = function (config) {
 
       viteOptions: {
         clearScreen: false,
+        // Без этого vite печатает «page reload» на каждую пересобранную
+        // страницу: около 2300 строк на правку одной статьи, и ошибка сборки
+        // теряется среди них. Предупреждения и ошибки остаются.
+        logLevel: 'warn',
         appType: 'mpa',
 
         server: {

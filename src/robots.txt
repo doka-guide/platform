@@ -1,17 +1,33 @@
 User-Agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 Disallow: /search
-Disallow: *demos/
 
 User-agent: GoogleBot
 Allow: /
 Disallow: /search
-Disallow: *demos/
 
 User-agent: Yandex
 Allow: /
 Disallow: /search
-Disallow: *demos/
 Clean-param: q
+
+User-agent: YandexAdditional
+User-agent: YandexAdditionalBot
+Allow: /
+Disallow: /search
+
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Allow: /
+Disallow: /search
 
 Sitemap: https://doka.guide/sitemap.xml

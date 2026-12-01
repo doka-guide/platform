@@ -45,11 +45,9 @@
 - `DOKA_ORG` — путь до организации на GitHub;
 - `PLATFORM_REP_GITHUB_URL` — путь до репозитория с платформой на GitHub;
 - `CONTENT_REP_GITHUB_URL` — путь до репозитория с контентом на GitHub;
-- `CONTENT_REP_GITHUB` — ссылка до репозитория с контентом на GitHub для работы с Git;
-- `SERVER_PATH` — абсолютный путь до папки на сервере с текущей сборкой;
-- `GITHUB_TOKEN` — токен для работы с GraphQL API GitHub. [Инструкция по генерации персонального токена](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/creating-a-personal-access-token).
+- `CONTENT_REP_GITHUB` — ссылка до репозитория с контентом на GitHub для работы с Git.
 
-Папка _settings_ из списка `CONTENT_REP_FOLDERS` является обязательной для сборки. Если оставить поле `GITHUB_TOKEN` пустым, на страницах участников не будет отображаться информация об их активности на GitHub в репозитории с контентом.
+Папка _settings_ из списка `CONTENT_REP_FOLDERS` является обязательной для сборки. Статистику активности участников в репозитории с контентом сборка берёт из файла `.issues.json`, а не из API GitHub. Без него страницы участников собираются с пустой статистикой, как его получить — [в документации](https://github.com/doka-guide/platform/blob/main/docs/how-to-run.md#файл-issuesjson).
 
 Список разделов Доки, которые попадают в сборку сайта, задаётся переменной `SECTIONS` в файлах [_.env.example_](https://github.com/doka-guide/platform/blob/main/.env.example), где задаются переменные окружения (подробнее об обязательной настройке перед запуском [в документации](https://github.com/doka-guide/platform/blob/main/docs/how-to-run.md)), и [_constants.js_](https://github.com/doka-guide/platform/blob/main/config/constants.js), в котором указываются значения по умолчанию, если они не заданы в файле с переменными окружения. Папки с материалами разделов могут быть пустыми или вообще отсутствовать. Сборка будет учитывать только те материалы, которые есть в указанных папках. Структура папок с материалами должна быть следующей:
 
@@ -149,7 +147,7 @@ _.eleventy.js_ — основной файл для сборки. В нём пр
 1. `article-code-blocks-transform` — формирует разметку для блоков с кодом в тексте материалов с возможностью копирования.
 1. `article-inline-code-transform` — формирует разметку для кода в тексте материалов с возможностью копирования.
 1. `callout-transform` — формирует разметку для коллаутов.
-1. `code-breakify-transform` — расставляет переносы в тексте для кода.
+1. `code-breakify-transform` — ставит `<wbr>` в код перед точкой, слешем и скобкой, после запятой и на горбах camelCase. Коду в заголовках карточек и статей задаёт `--code-segment` — длину самого длинного неразрывного куска. Если кусок шире строки, CSS уменьшает шрифт, чтобы он не обрезался.
 1. `code-classes-transform` — расставляет классы на инлайновые блоки с кодом.
 1. `color-picker-transform` — добавляет квадратики с цветом в коде после упоминания.
 1. `demo-external-link-transform` — добавляет ссылки для открытия демок в новом окне.
@@ -163,6 +161,20 @@ _.eleventy.js_ — основной файл для сборки. В нём пр
 1. `link-transform` — добавляет классы к ссылкам.
 1. `table-transform` — оборачивает таблицы в контейнеры с прокруткой.
 1. `toc-transform` — генерирует оглавление страницы.
+1. `typography-transform` — ставит неразрывные пробелы после коротких предлогов и союзов, перед частицами и тире. Код, скрипты и демки не трогает. Стоит перед `code-breakify-transform`: тот считает длины кусков уже с неразрывными пробелами.
+
+#### Рамка демок
+
+Демку можно открыть отдельной вкладкой. Тогда внизу появляется полоса Доки: лого, ссылка на статью и авторы. Авторы демок её не пишут, она добавляется при сборке. На широком экране полоса в одну строку, длинный текст обрезается многоточием. На экране уже 600 пикселей заголовок и авторы встают в два ряда и переносятся целиком.
+
+1. Шаг `demoFrame` в _gulpfile.js_ находит файлы _demos/{имя}/index.html_ и вставляет перед `</head>` тег скрипта _/scripts/demo-frame.js_. Данные для полосы едут в data-атрибутах этого тега: адрес статьи, заголовок, авторы и цвет раздела. Код шага — в _src/libs/demo-frame/_.
+1. HTML демки не пересобирается парсером, тег дописывается строкой. Остальная разметка остаётся байт в байт прежней.
+1. Скрипт из _src/scripts/modules/demo-frame.js_ рисует полосу, только если демка открыта не в `<iframe>`. Внутри статьи демка остаётся без изменений.
+1. Полоса вставляется в `<html>` после body, а не в body. У хоста `display: contents`, поэтому он не становится элементом flex- или grid-раскладки демки, даже если она задана у `html`.
+1. Полоса живёт в Shadow DOM, поэтому стили демки её не задевают, а её стили не задевают демку.
+1. Демки со старой ручной шапкой (классы `demo-logo` и `demo-meta`) шаг пропускает.
+
+Шаг работает только в `build`. В режиме `start` полосы нет.
 
 #### Тесты
 
@@ -197,11 +209,14 @@ _.eleventy.js_ — основной файл для сборки. В нём пр
 - _[article-index-json.njk](https://github.com/doka-guide/platform/blob/main/src/views/article-index-json.njk)_ — сокращённое содержимое раздела в формате JSON: путь, связанные материалы и краткое описание каждой доки;
 - _[doc.njk](https://github.com/doka-guide/platform/blob/main/src/views/doc.njk)_ — страницы с материалами;
 - _[doc-json.njk](https://github.com/doka-guide/platform/blob/main/src/views/doc-json.njk)_ — материал в формате JSON: ссылки, картинки, видео и демки, найденные в тексте;
+- _[doc-md.njk](https://github.com/doka-guide/platform/blob/main/src/views/doc-md.njk)_ — материал в формате markdown: шапка с метаданными, текст материала и советы из рубрики «На практике»;
 - _[feed.njk](https://github.com/doka-guide/platform/blob/main/src/views/feed.njk)_ — XML-документ для организации фида для RSS;
 - _[featured-json.njk](https://github.com/doka-guide/platform/blob/main/src/views/featured-json.njk)_ — список избранных материалов в формате JSON;
 - _[index.njk](https://github.com/doka-guide/platform/blob/main/src/views/index.njk)_ — главная страница сайта;
+- _[llms.njk](https://github.com/doka-guide/platform/blob/main/src/views/llms.njk)_ — краткая справка о Доке для ИИ-агентов в формате текста;
+- _[llms-full.njk](https://github.com/doka-guide/platform/blob/main/src/views/llms-full.njk)_ — полный список материалов со ссылками на markdown-версии в формате текста;
 - _[page.njk](https://github.com/doka-guide/platform/blob/main/src/views/page.njk)_ — страницы с текстами, которые не являются материалами;
-- _[offline.njk](https://github.com/doka-guide/platform/blob/main/src/views/offline.njk)_ — страница с сообщением об отсутствии сети; сейчас не используется, потому что сервис-воркер отключён;
+- _[offline.njk](https://github.com/doka-guide/platform/blob/main/src/views/offline.njk)_ — страница с сообщением об отсутствии сети: её показывает сервис-воркер, когда открытой страницы нет в кеше. Кнопка «Попробовать снова» перезапрашивает адрес, а скрипт `offline-page.js` выводит список страниц, сохранённых в кеше, и сам перезагружает страницу, когда сеть вернулась;
 - _[people.njk](https://github.com/doka-guide/platform/blob/main/src/views/people.njk)_ — страница со списком участников (контрибьюторов);
 - _[people-csv.njk](https://github.com/doka-guide/platform/blob/main/src/views/people-csv.njk)_ — список участников в формате CSV;
 - _[people-index.njk](https://github.com/doka-guide/platform/blob/main/src/views/people-index.njk)_ — фотографии и ссылки на страницы участников в формате JSON;
@@ -229,6 +244,8 @@ _.eleventy.js_ — основной файл для сборки. В нём пр
 - _[blocks/linked-article.njk](https://github.com/doka-guide/platform/blob/main/src/includes/blocks/linked-article.njk)_ — кнопки для перехода на предыдущий или следующий материал раздела;
 - _[blocks/logo.njk](https://github.com/doka-guide/platform/blob/main/src/includes/blocks/logo.njk)_ — вёрстка для логотипа;
 - _[blocks/nav-list.njk](https://github.com/doka-guide/platform/blob/main/src/includes/blocks/nav-list.njk)_ — меню со списком разделов сайта;
+- _[blocks/offline-logo.njk](https://github.com/doka-guide/platform/blob/main/src/includes/blocks/offline-logo.njk)_ — логотип страницы без сети;
+- _[blocks/offline-notice.njk](https://github.com/doka-guide/platform/blob/main/src/includes/blocks/offline-notice.njk)_ — подсказка «Нет сети», её показывает `pwa.js`;
 - _[blocks/person-avatar.njk](https://github.com/doka-guide/platform/blob/main/src/includes/blocks/person-avatar.njk)_ — аватар участника;
 - _[blocks/person-badges.njk](https://github.com/doka-guide/platform/blob/main/src/includes/blocks/person-badges.njk)_ — набор значков участника;
 - _[blocks/person.njk](https://github.com/doka-guide/platform/blob/main/src/includes/blocks/person.njk)_ — представление краткой информации об участнике на странице со списком участников;
@@ -248,3 +265,61 @@ _.eleventy.js_ — основной файл для сборки. В нём пр
 - _[questions.njk](https://github.com/doka-guide/platform/blob/main/src/includes/questions.njk)_ — блок рубрики «На собеседовании» в материалах;
 - _[related-articles-gallery.njk](https://github.com/doka-guide/platform/blob/main/src/includes/related-articles-gallery.njk)_ — блок для представления связанных док и статей с текущим материалом;
 - _[subscribe-popup.njk](https://github.com/doka-guide/platform/blob/main/src/includes/subscribe-popup.njk)_ — попап для отправки электронной почты, чтобы подписаться на рассылку.
+
+#### Машиночитаемые адреса
+
+Кроме страниц для человека сборка отдаёт адреса для программ: markdown-версию каждого материала и главной, `/llms.txt` и `/llms-full.txt`. За них отвечают шаблоны `doc-md`, `home-md`, `llms` и `llms-full` в папке _src/views_, тесты на них — в _src/views/__tests__/_. Что это и зачем, описано для внешнего читателя в [документации контента](https://github.com/doka-guide/content/blob/main/docs/api.md).
+
+Где легко споткнуться:
+
+- Markdown собирается на каждый элемент коллекции `docs`, по одному файлу на материал, пермалинк `/{{doc.filePathStem}}.md`. Это больше тысячи файлов: если сборка стала дольше, причина может быть здесь.
+- В шапку markdown-файла попадает фронтматтер материала плюс вычисленные поля: `url`, `section`, `source` и `license`. Значения пишутся через `JSON.stringify`, потому что JSON — подмножество YAML: так кавычки и бэктики в заголовках не ломают шапку. Пустые поля отбрасываются.
+- Текст берётся из `rawInput`, то есть до трансформаций. Относительные ссылки на картинки и демки в нём некому достроить, поэтому функция `absolutize` дописывает к ним адрес материала. Меняете разметку ссылок в материалах — проверьте её.
+- Советы из рубрики «На практике» дописываются в конец файла заголовком `## На практике: Имя`. Имя берётся из коллекции `peopleById`.
+- Заготовки (тег `placeholder`) получают в шапке `isPlaceholder: true` и markdown-версию, но в `llms-full.txt` не попадают.
+- Агент узнаёт о markdown-версии из `<link rel="alternate" type="text/markdown">` в _src/includes/meta.njk_. Адрес берётся из поля `markdownUrl`: в _doc.11tydata.js_ он повторяет пермалинк `doc-md`, у главной в _index.11tydata.js_ ведёт на `/index.md`. Меняете пермалинк `doc-md` — поменяйте и `markdownUrl`, тест в _doc-md-test.js_ это поймает.
+- На главной есть JSON-LD типа `Organization`: название, логотип, почта и ссылки на профили в `sameAs`. Данные лежат в поле `organization` в _index.11tydata.js_, шаблон выводит их фильтром `dump`.
+- Сервер отдаёт `.md` с типом `application/octet-stream`, потому что nginx не знает это расширение. Тип `text/markdown` настраивается на сервере, а не в этом репозитории.
+- Markdown-версия главной (`/index.md`) — это текст `llms.txt` с фронтматтером `title`, `description` и `url`. В сам `llms.txt` фронтматтер не ставим: по формату файл начинается с заголовка.
+- Отдать markdown по заголовку `Accept: text/markdown` может только сервер. Сборка кладёт `index.md` рядом с каждым `index.html`, остальное — настройка nginx. Примерно так (на сервере не проверено):
+
+  ```nginx
+  types { text/markdown md; }
+
+  map $http_accept $wants_markdown {
+    default 0;
+    "~*text/markdown" 1;
+  }
+
+  location ~ /$ {
+    add_header Vary Accept always;
+    if ($wants_markdown) {
+      rewrite ^(.*)/$ $1/index.md last;
+    }
+  }
+  ```
+- Демки открыты краулерам осознанно: `Disallow: *demos/` убран из [_src/robots.txt_](https://github.com/doka-guide/platform/blob/main/src/robots.txt). Демку нельзя пересказать текстом, поэтому пусть поисковики и ИИ-агенты на неё ссылаются.
+- ИИ-боты названы в _robots.txt_ поимённо, а строка `Content-Signal` говорит, что тексты можно брать для поиска и ответов, но не для обучения моделей: так сигнал совпадает с лицензией CC BY-NC-SA. Бот с именной группой не читает группу `*`, поэтому `Disallow: /search` повторяется в каждой группе. Тест в _src/__tests__/robots-test.js_ это проверяет.
+
+#### WebMCP
+
+[WebMCP](https://webmachinelearning.github.io/webmcp/) даёт браузерному ИИ-агенту инструменты прямо на странице. Агент вызывает функцию вместо того, чтобы разбирать вёрстку и нажимать кнопки. Дока регистрирует инструменты в _src/scripts/modules/webmcp.js_, сами инструменты лежат в _src/scripts/core/webmcp-tools.js_, тесты — рядом в папках _\_\_tests\_\__.
+
+| Инструмент | Что делает | Откуда берёт данные |
+|---|---|---|
+| `search_doka` | Ищет материалы | `search.doka.guide`, как поиск на сайте |
+| `read_doka` | Отдаёт материал в markdown. Без `path` — статью на текущей странице | `/{раздел}/{статья}/index.md` |
+| `list_section` | Отдаёт оглавление раздела | `/{раздел}/index.json` |
+| `get_related` | Отдаёт связанные, предыдущий и следующий материалы | `/{раздел}/{статья}/index.json` |
+| `send_feedback` | Отправляет оценку статьи, как форма «Статья была полезной?» | `api.doka.guide/form` |
+| `subscribe` | Подписывает на рассылку, как попап | `api.doka.guide/subscription` |
+
+Где легко споткнуться:
+
+- Имена и параметры `search_doka` и `read_doka` повторяют [npm-пакет `@doka-guide/mcp`](https://github.com/doka-guide/mcp). Меняете одно — поменяйте второе, иначе агент, который знает пакет, ошибётся на сайте.
+- Спецификация держит API в `document.modelContext`, ранние сборки Chrome — в `navigator.modelContext`. Модуль проверяет оба места. В браузере без WebMCP модуль ничего не делает.
+- `send_feedback` и `subscribe` отправляют данные от имени человека. Перед отправкой они спрашивают его через `confirm()`, а в описании говорят агенту вызывать их только по просьбе пользователя. Подписка, как и в попапе, уходит с `active: false`: включает её ссылка из письма.
+- `send_feedback` регистрируется только на странице с формой отзыва. Остальные инструменты есть на всех страницах.
+- Каждый вызов отправляет в Метрику цель `webmcp_<имя инструмента>`, а загрузка страницы в браузере с WebMCP — цель `webmcp_ready`. Счётчик подключает nginx, поэтому номер `83244811` продублирован в модуле. Добавили инструмент — заведите цель в Метрике с тем же идентификатором.
+- Проверить инструменты руками можно через chrome-devtools MCP: `list_webmcp_tools` показывает, что зарегистрировано, `execute_webmcp_tool` вызывает инструмент. Локально WebMCP включает флаг `chrome://flags/#enable-webmcp-testing`. Без флага и без токена пробной версии (origin trial) у страницы нет `document.modelContext`, и инструменты не появятся.
+- Читателям WebMCP включает токен пробной версии в `<meta http-equiv="origin-trial">` в _src/includes/meta.njk_. Он выдан на `doka.guide` с поддоменами, поэтому работает и на превью. Срок — до 30 марта 2027 года. В этот день упадёт тест _src/__tests__/origin-trial-test.js_: продлите токен на [странице пробных версий Chrome](https://developer.chrome.com/origintrials/) или уберите тег, если Chrome уже включил WebMCP по умолчанию. Токен публичный, его можно держать в репозитории. Валидатор разметки не знает значение `origin-trial` у `http-equiv` и считает его ошибкой, поэтому _scripts/lint-html.js_ эту ошибку пропускает (список `KNOWN_ERRORS`). Уберёте тег — уберите и исключение.

@@ -17,6 +17,7 @@ const revRewrite = require('gulp-rev-rewrite').default
 
 const { contentRepGithub, contentRepFolders } = require(path.join(__dirname, 'config/constants'))
 const { styleEntries, bundleStyle } = require(path.join(__dirname, 'config/css'))
+const { injectDemoFrame } = require('./src/libs/demo-frame/inject-demo-frame')
 
 // Раньше здесь был пакет del. С 7-й версии он ESM-only и больше не callable
 // (экспортирует deleteAsync/deleteSync), а обе площадки вызова передавали
@@ -57,6 +58,10 @@ const sw = () => {
         outfile: 'sw.js',
         target: 'es2015',
         minify: true,
+        // Браузер переустанавливает воркер, только если байты sw.js поменялись. Без метки
+        // сборки офлайн-страница оставалась бы от первой установки и ссылалась бы на стили,
+        // которые следующий деплой удалил с сервера
+        banner: { js: `// ${Date.now()}` },
       }),
     )
     .pipe(gulp.dest('dist/'))
@@ -91,6 +96,27 @@ const scripts = () => {
     )
     .pipe(gulp.dest('dist/scripts'))
 }
+
+// Отдельная точка входа: скрипт рисует рамку демки и подключается только в демки.
+// Бандл сайта ему не нужен.
+const demoFrameScript = () => {
+  return gulp
+    .src('src/scripts/demo-frame.js')
+    .pipe(
+      gulpEsbuild({
+        entryPoints: ['src/scripts/demo-frame.js'],
+        outfile: 'demo-frame.js',
+        target: 'es2015',
+        bundle: true,
+        minify: true,
+      }),
+    )
+    .pipe(gulp.dest('dist/scripts'))
+}
+
+// Demo frame
+
+const demoFrame = () => injectDemoFrame()
 
 // Clean
 
@@ -127,4 +153,4 @@ exports.setupContent = gulp.series(cloneContent, makeLinks)
 exports.dropContent = () => removePaths(['content', ...contentRepFolders.map((folder) => `src/${folder}`)])
 
 // Default
-exports.default = gulp.series(clean, styles, scripts, sw, cache)
+exports.default = gulp.series(clean, styles, scripts, demoFrameScript, sw, demoFrame, cache)
