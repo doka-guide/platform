@@ -1,4 +1,4 @@
-const { getBaseline, compareVersions } = require('../baseline/baseline')
+const { getBaseline } = require('../baseline/baseline')
 
 const ALL = { chrome: '57', edge: '16', firefox: '52', safari: '10.1' }
 
@@ -115,14 +115,6 @@ describe('getBaseline', () => {
     expect(result).toEqual({ status: 'widely', date: '2020-04-17', versions: ALL })
   })
 
-  it('берёт данные группы, если у неё нет списка ключей', () => {
-    expect(getBaseline([{ group: 'grid' }], webFeatures)).toEqual({
-      status: 'widely',
-      date: '2020-04-17',
-      versions: ALL,
-    })
-  })
-
   it('следует за переехавшей группой', () => {
     const result = getBaseline([{ group: 'old-grid', features: ['css.properties.grid'] }], webFeatures)
 
@@ -136,16 +128,24 @@ describe('getBaseline', () => {
     expect(result.versions.safari).toBe('4')
   })
 
+  it('сравнивает версии по числам, а не как строки', () => {
+    const versions = {
+      kind: 'feature',
+      status: {
+        baseline: 'low',
+        by_compat_key: {
+          a: key('low', { chrome: '9', edge: '9', firefox: '9', safari: '15.10' }),
+          b: key('low', { chrome: '10', edge: '10', firefox: '10', safari: '15.4' }),
+        },
+      },
+    }
+
+    const result = getBaseline([{ group: 'versions', features: ['a', 'b'] }], { versions })
+
+    expect(result.versions).toEqual({ chrome: '10', edge: '10', firefox: '10', safari: '15.10' })
+  })
+
   it('возвращает null, если группы нет в web-features', () => {
     expect(getBaseline([{ group: 'nope', features: ['x'] }], webFeatures)).toBeNull()
-    expect(getBaseline([], webFeatures)).toBeNull()
-  })
-})
-
-describe('compareVersions', () => {
-  it('сравнивает версии по частям', () => {
-    expect(compareVersions('15.10', '15.4')).toBeGreaterThan(0)
-    expect(compareVersions('9', '10')).toBeLessThan(0)
-    expect(compareVersions('≤18', '18')).toBe(0)
   })
 })

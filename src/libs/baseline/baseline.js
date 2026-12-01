@@ -90,5 +90,4 @@ function getBaseline(groups, webFeatures) {
 
 module.exports = {
   getBaseline,
-  compareVersions,
 }
