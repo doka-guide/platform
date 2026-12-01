@@ -30,3 +30,6 @@ import './modules/offline-page.js'
 import './modules/triggers.js'
 import './modules/webmcp.js'
 import './modules/metrika-goals.js'
+import { DokaBaseline } from './web-components/doka-baseline.build.js'
+
+window.customElements.define('doka-baseline', DokaBaseline)
