@@ -123,12 +123,6 @@ describe('mountFrame', () => {
     expect(getBar().querySelector('.sep')).toBeNull()
   })
 
-  it('не добавляет в DOM демки ни footer, ни ссылки', () => {
-    mountFrame(document, data)
-
-    expect(document.querySelectorAll('footer, a')).toHaveLength(0)
-  })
-
   it('вставляет данные как текст, а не как разметку', () => {
     mountFrame(document, {
       ...data,

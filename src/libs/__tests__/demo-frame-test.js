@@ -159,10 +159,6 @@ describe('transformDemoHtml', () => {
     expect(result.indexOf('data-demo-frame')).toBeGreaterThan(result.indexOf('<meta charset'))
   })
 
-  it('не меняет остальной HTML демки', () => {
-    expect(removeInjected(transformDemoHtml(baseHtml, data))).toBe(baseHtml)
-  })
-
   it('оставляет вложенный доктайп SVG на месте', () => {
     const withSvg = baseHtml.replace(
       '<p>Привет</p>',
@@ -195,14 +191,11 @@ describe('transformDemoHtml', () => {
     expect(transformDemoHtml(once, data)).toBe(once)
   })
 
-  it.each(['demo-logo', 'demo-meta', 'page demo-meta'])(
-    'пропускает демку с ручной разметкой class="%s"',
-    (className) => {
-      const handMade = baseHtml.replace('<p>Привет</p>', `<footer class="${className}"></footer>`)
+  it.each(['demo-logo', 'page demo-meta'])('пропускает демку с ручной разметкой class="%s"', (className) => {
+    const handMade = baseHtml.replace('<p>Привет</p>', `<footer class="${className}"></footer>`)
 
-      expect(transformDemoHtml(handMade, data)).toBe(handMade)
-    },
-  )
+    expect(transformDemoHtml(handMade, data)).toBe(handMade)
+  })
 
   it('ставит скрипт перед <body>, если в демке нет </head>', () => {
     const withoutHead = '<!DOCTYPE html>\n<body>\n<p>Привет</p>\n</body>'

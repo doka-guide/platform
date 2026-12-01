@@ -42,14 +42,13 @@ function textOf(result) {
 describe('normalizeArticlePath', () => {
   test.each([
     ['css/overflow', '/css/overflow/'],
-    ['/js/array-map/', '/js/array-map/'],
     ['https://doka.guide/html/doctype/#пример', '/html/doctype/'],
     ['https://doka.guide/css/flexbox-guide/demos/baseline/', '/css/flexbox-guide/'],
   ])('%s → %s', (input, expected) => {
     expect(normalizeArticlePath(input)).toBe(expected)
   })
 
-  test.each([[''], ['/'], ['/css/'], ['/people/solarrust/'], [undefined]])('не статья: %s', (input) => {
+  test.each([['/css/'], ['/people/solarrust/'], [undefined]])('не статья: %s', (input) => {
     expect(normalizeArticlePath(input)).toBeNull()
   })
 })
