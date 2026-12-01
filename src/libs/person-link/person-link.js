@@ -63,4 +63,4 @@ function getPersonLink(url, personId) {
   return { type: service.type, parts: [url.replace(service.pattern, '').replace(/\/+$/, '')] }
 }
 
-module.exports = { getPersonLink, shortenUrl, splitForBreaks }
+module.exports = { getPersonLink }
