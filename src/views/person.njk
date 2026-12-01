@@ -3,11 +3,6 @@
 {% from "blocks/person-avatar.njk" import personAvatar %}
 {% from "blocks/person-badges.njk" import personBadges %}
 
-{% set behanceRegEx = r/behance.net/g %}
-{% set githubRegEx = r/github.com/g %}
-{% set twitterRegEx = r/twitter.com/g %}
-{% set telegramRegEx = r/t.me/g %}
-
 {% set linkIcon %}
 <svg class="person-links-list__icon" width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" fill="none" xmlns="http://www.w3.org/2000/svg">
   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.005" d="M4.99431778,6.50333588 C5.21026125,6.79230539 5.48577084,7.03144389 5.80217619,7.20444305 C6.11851113,7.37749254 6.46838533,7.48037596 6.82801457,7.50614714 C7.18759354,7.53196867 7.54853014,7.48002362 7.88628596,7.35388573 C8.22409207,7.22774785 8.53082283,7.03038686 8.78571106,6.77514137 L10.294223,5.26511086 C10.7522072,4.7904529 11.0056372,4.15472502 10.9999048,3.49484672 C10.9941725,2.83497345 10.7297304,2.20375049 10.2636002,1.73713093 C9.79746999,1.27051137 9.16686173,1.00582819 8.50764203,1.0000951 C7.84842232,0.994362022 7.2133388,1.24803205 6.73916323,1.70647228 L5.87428306,2.56718967"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.005" d="M7.005667,5.49664887 C6.78969837,5.20766427 6.51419382,4.96855093 6.19780858,4.79552157 C5.88147363,4.6224922 5.53159943,4.51959872 5.17199533,4.4938225 C4.81239627,4.46804125 4.45145965,4.51997623 4.11367366,4.64610909 C3.7758927,4.77223689 3.46915691,4.96961299 3.21427371,5.22484338 L1.7057618,6.73487389 C1.24778261,7.20952682 0.994367692,7.84524966 1.00009501,8.505133 C1.00582233,9.16501634 1.27023932,9.79625943 1.73638962,10.2628588 C2.20253991,10.7294583 2.83312807,10.9941666 3.49233771,10.9999047 C4.1515524,11.0056428 4.78664094,10.7519577 5.26082154,10.2935125 L6.12067333,9.43279508"/>
@@ -99,25 +94,21 @@
         {{ personBadges(badges, badgesFields) }}
       </div>
       <ul class="base-list person-links-list font-theme font-theme--code">
-        {% if url %}
+        {% if ownLink %}
           <li class="person-links-list__item">
             <a class="person-links-list__link person-links-list__link--own link" href="{{ url }}">
-              {% if twitterRegEx.test(url) %}
+              {% if ownLink.type == 'twitter' %}
                 {{ twitterIcon | safe }}
-                <span>{{ twitterId }}</span>
-              {% elif githubRegEx.test(url) %}
+              {% elif ownLink.type == 'github' %}
                 {{ githubIcon | safe }}
-                <span>{{ personId }}</span>
-              {% elif behanceRegEx.test(url) %}
+              {% elif ownLink.type == 'behance' %}
                 {{ behanceIcon | safe }}
-                <span>{{ behanceId }}</span>
-              {% elif telegramRegEx.test(url) %}
+              {% elif ownLink.type == 'telegram' %}
                 {{ telegramIcon | safe }}
-                <span>{{ telegramId }}</span>
               {% else %}
                 {{ linkIcon | safe }}
-                <span>{{ cutLink }}</span>
               {% endif %}
+              <span>{% for part in ownLink.parts %}{% if not loop.first %}<wbr>{% endif %}{{ part }}{% endfor %}</span>
             </a>
           </li>
         {% endif %}

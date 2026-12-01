@@ -28,6 +28,7 @@ const detailsTransform = require('./src/transforms/details-transform.js')
 const calloutTransform = require('./src/transforms/callout-transform.js')
 const typographyTransform = require('./src/transforms/typography-transform.js')
 const { parseChangelog, enrichPost } = require('./src/libs/changelog-parser/changelog-parser.js')
+const { pluralize } = require('./src/libs/pluralize/pluralize.js')
 
 // Плагины 11ty 3 собраны как ESM: при require() приезжает пространство
 // имён, а сам плагин лежит в default.
@@ -321,16 +322,7 @@ module.exports = function (config) {
     return five
   })
 
-  config.addFilter('pluralize', (number, one, few, many) => {
-    number = Math.abs(number)
-    if (number % 10 === 1 && number % 100 !== 11) {
-      return one
-    } else if (number % 10 >= 2 && number % 10 <= 4 && (number % 100 < 10 || number % 100 >= 20)) {
-      return few
-    } else {
-      return many
-    }
-  })
+  config.addFilter('pluralize', pluralize)
 
   {
     const descriptionMarkdown = markdownIt({
