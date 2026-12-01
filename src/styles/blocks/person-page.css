@@ -82,6 +82,7 @@
 
 .person-page__description {
   margin-top: 20px;
+  max-width: 34rem;
 }
 
 .person-page__articles {
@@ -167,6 +168,12 @@
 @media (width >= 1440px) {
   .person-page {
     --sidebar-size-end: 1fr;
+  }
+
+  /* 300px, а не 320px: так четыре колонки помещаются на 1680px с запасом под обычный скроллбар */
+  .person-page__articles {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    max-width: 1440px;
   }
 }
 
