@@ -23,6 +23,8 @@ module.exports = [
       'src/people/**',
       'src/specials/**',
       'src/interviews/**',
+      // Собранный бандл веб-компонента: исходники и линтер живут в его репозитории
+      'src/scripts/web-components/**',
     ],
   },
 
@@ -30,7 +32,7 @@ module.exports = [
 
   {
     languageOptions: {
-      ecmaVersion: 2022,
+      ecmaVersion: 2020,
       sourceType: 'module',
       globals: {
         ...globals.browser,
