@@ -258,10 +258,13 @@ module.exports = {
 
     baseline: function (data) {
       const { doc, collections, hasBaseline } = data
+      // Коллекцию читаем до раннего выхода: по этому обращению Eleventy понимает,
+      // что baseline зависит от коллекций, и считает его после их сборки
+      const { webFeatures } = collections
       if (!hasBaseline) {
         return {}
       }
-      const baseline = getBaseline(doc.data.baseline, collections.webFeatures)
+      const baseline = getBaseline(doc.data.baseline, webFeatures)
       if (!baseline) {
         return {}
       }
