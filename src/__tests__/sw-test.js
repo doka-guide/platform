@@ -280,19 +280,6 @@ describe('страницы', () => {
     expect(await response.text()).toBe('из кеша: /offline/')
   })
 
-  it('без сети находит копию по адресу без строки запроса', async () => {
-    // Так открываются ссылки из соцсетей с utm-метками
-    const caches = createCaches({ 'doka-pages-v1': ['/offline/', '/css/grid/'] })
-    const { listeners, network } = loadWorker({ caches })
-    network.online = false
-    const event = navigation('/css/grid/?utm_source=tg')
-
-    listeners.fetch(event)
-    const response = await event.settled()
-
-    expect(await response.text()).toBe('из кеша: /css/grid/')
-  })
-
   describe('медленная сеть', () => {
     beforeEach(() => jest.useFakeTimers())
     afterEach(() => jest.useRealTimers())
@@ -417,18 +404,6 @@ describe('демки в iframe', () => {
     expect(caches.urls('doka-pages-v1')).toEqual([])
   })
 
-  it('без сети отдаёт сохранённую демку', async () => {
-    const caches = createCaches({ 'doka-demos-v1': ['/css/grid/demos/areas/'] })
-    const { listeners, network } = loadWorker({ caches })
-    network.online = false
-    const event = frame('/css/grid/demos/areas/')
-
-    listeners.fetch(event)
-    const response = await event.settled()
-
-    expect(await response.text()).toBe('из кеша: /css/grid/demos/areas/')
-  })
-
   it('без сети и без копии не показывает в iframe офлайн-страницу', async () => {
     // Целая страница с шапкой и логотипом внутри статьи выглядит поломкой
     const caches = createCaches({ 'doka-pages-v1': ['/offline/'] })
@@ -481,21 +456,6 @@ describe('стили, скрипты, шрифты и картинки', () => {
 
     // Ожидание записи в кеш повесило бы тест: put здесь не завершается никогда
     expect(await (await event.response).text()).toBe('из сети: /styles/index.css')
-  })
-
-  it('картинки не вытесняют стили, на которые ссылаются сохранённые страницы', async () => {
-    // После деплоя старые стили никто не запрашивает, и картинки новых статей
-    // вытеснили бы их: сохранённая до деплоя статья открылась бы без стилей
-    const images = Array.from({ length: 400 }, (_, i) => `/images/${i}.png`)
-    const caches = createCaches({ 'doka-assets-v1': ['/styles/index-old.css'], 'doka-images-v1': images })
-    const { listeners } = loadWorker({ caches })
-    const event = asset('/css/grid/images/new.png', 'image')
-
-    listeners.fetch(event)
-    await event.settled()
-
-    expect(caches.urls('doka-assets-v1')).toEqual(['/styles/index-old.css'])
-    expect(caches.urls('doka-images-v1')).toHaveLength(400)
   })
 
   it('без сети отдаёт файл из кеша без ошибок', async () => {

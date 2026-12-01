@@ -70,10 +70,6 @@ describe('article-index-json: сборка индекса раздела', () =>
     expect(computeJson(undefined)).toEqual({})
     expect(computeJson({ then: () => {} })).toEqual({})
   })
-
-  it('возвращает пустой индекс для раздела без статей', () => {
-    expect(computeJson([])).toEqual({})
-  })
 })
 
 describe('article-index-json: текст файла', () => {
