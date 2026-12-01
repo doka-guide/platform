@@ -1,5 +1,7 @@
 import BaseComponent from '../core/base-component.js'
+import { reachGoal } from '../core/metrika.js'
 import { setupDb, saveToDb, sendFromDb, closeAndDeleteDb } from './form-cache.js'
+import { isNoticeShown } from '../libs/page-notice.js'
 
 class Popup extends BaseComponent {
   static get EVENTS() {
@@ -93,7 +95,8 @@ class Popup extends BaseComponent {
   }
 
   triggerCallback() {
-    if (this.status === Popup.STATUS_STATE['pending']) {
+    // Читатель уже закрыл на этой странице другое окно — приглашение подождёт следующей
+    if (this.status === Popup.STATUS_STATE['pending'] && !isNoticeShown()) {
       this.show()
     }
   }
@@ -127,11 +130,6 @@ class Subscription extends BaseComponent {
       if (Subscription.VALIDATION_REGEXP.test(text)) {
         this.emit(Subscription.EVENTS.EMAIL, text)
       }
-    })
-    ;['keydown', 'keyup'].forEach((eventType) => {
-      this.input.addEventListener(eventType, (event) => {
-        event.stopPropagation()
-      })
     })
   }
 
@@ -222,12 +220,14 @@ function init() {
   })
 
   popup.on(Popup.EVENTS.OPEN, () => {
+    reachGoal('subscribe_popup_open')
     setTimeout(() => {
       subscription.focus()
     })
   })
 
   popup.on(Popup.EVENTS.CLOSE, () => {
+    reachGoal('subscribe_popup_close')
     setTimeout(() => {})
   })
 
@@ -263,6 +263,7 @@ function init() {
       active: false,
     })
       .then(() => {
+        reachGoal('subscribe_success')
         popup.success(email)
       })
       .catch((error) => {

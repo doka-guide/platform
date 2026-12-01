@@ -27,4 +27,7 @@ interviews
 .cache
 .issues.json
 
+# остатки старой обёртки editorconfig-checker, которая качала бинарник сюда
+bin
+
 .env

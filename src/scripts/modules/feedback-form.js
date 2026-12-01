@@ -1,4 +1,5 @@
 import BaseComponent from '../core/base-component.js'
+import { reachGoal } from '../core/metrika.js'
 import { setupDb, saveToDb, sendFromDb, closeAndDeleteDb } from './form-cache.js'
 
 class ButtonGroup extends BaseComponent {
@@ -57,11 +58,6 @@ class DetailedAnswer extends BaseComponent {
       if (text.length >= DetailedAnswer.TEXT_THRESHOLD) {
         this.emit(DetailedAnswer.EVENTS.ANSWER, text)
       }
-    })
-    ;['keydown', 'keyup'].forEach((eventType) => {
-      this.textarea.addEventListener(eventType, (event) => {
-        event.stopPropagation()
-      })
     })
   }
 }
@@ -163,7 +159,7 @@ function init() {
         reasonFieldset.inert = true
       })
     },
-    { once: true }
+    { once: true },
   )
 
   voteButtonGroup.on(ButtonGroup.EVENTS.CORRECTION, () => {
@@ -186,7 +182,7 @@ function init() {
         textControl.hidden = true
       })
     },
-    { once: true }
+    { once: true },
   )
 
   reasonsButtonGroup.on(ButtonGroup.EVENTS.CORRECTION, () => {
@@ -215,6 +211,8 @@ function init() {
       article_id: window.location.pathname,
     })
       .then(() => {
+        // Свой текст читателя в Метрику не уходит, только готовый вариант ответа
+        reachGoal('article_feedback', { answer: event.submitter?.value === answer ? answer : 'text' })
         form.dataset.state = 'success'
         form.setAttribute('aria-describedby', 'success')
       })

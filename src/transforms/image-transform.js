@@ -1,7 +1,9 @@
 const os = require('os')
 const path = require('path')
 const fsp = require('fs/promises')
-const Image = require('@11ty/eleventy-img')
+// eleventy-img 7 собран как ESM: при require() приезжает пространство имён,
+// а вызываемая функция со statsSync и generateHTML лежит в default.
+const Image = require('@11ty/eleventy-img').default
 const sharp = require('sharp')
 
 Image.concurrency = os.cpus().length
@@ -14,7 +16,9 @@ const baseConfig = {
   filenameFormat: (id, src, width, format) => {
     const extension = path.extname(src)
     const name = path.basename(src, extension)
-    return `${name}-${width}w.${format}`
+    // Не `-300w`: nginx превью перехватывает такие адреса регуляркой `-(\d+)w\.`
+    // и ужимает оригинал на лету вместо готового файла, а на webp отвечает 415
+    return `${name}-w${width}.${format}`
   },
   sharpWebpOptions: {
     lossless: true,
@@ -62,6 +66,8 @@ module.exports = function (window, content, outputPath) {
   return Promise.all(images.map((image) => buildImage(image, imagesSourcePath, imagesOutputPath, window)))
 }
 
+module.exports.filenameFormat = baseConfig.filenameFormat
+
 async function buildImage(image, imagesSourcePath, imagesOutputPath, window) {
   // Исключение interviews для картинок из рубрики «На собеседовании»
   const originalLink = image.src.match('/interviews/')
@@ -70,7 +76,7 @@ async function buildImage(image, imagesSourcePath, imagesOutputPath, window) {
 
   try {
     await fsp.stat(originalLink)
-  } catch (error) {
+  } catch {
     console.warn(`Изображение ${originalLink} не существует`)
     return
   }
@@ -99,12 +105,14 @@ async function buildImage(image, imagesSourcePath, imagesOutputPath, window) {
   const imageAttributes = Object.fromEntries([...image.attributes].map((attr) => [attr.name, attr.value]))
   imageAttributes.sizes = imageAttributes.sizes || baseConfig.sizes
 
-  const metadata = Image.statsSync(originalLink, options)
+  // В Image 7 синхронный statsSync удалён. Асинхронный вызов и создаёт файлы,
+  // и возвращает метаданные, поэтому отдельный вызов «на отвяжись» больше не
+  // нужен: раньше картинки генерировались без ожидания, и сборка могла
+  // завершиться раньше, чем они дописались на диск.
+  const metadata = await Image(originalLink, options)
 
   const imageHTML = Image.generateHTML(metadata, imageAttributes)
   const tempElement = window.document.createElement('div')
   tempElement.innerHTML = imageHTML
   image.replaceWith(tempElement.firstElementChild)
-
-  Image(originalLink, options)
 }

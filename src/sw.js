@@ -1,467 +1,233 @@
-// Кеш сохраняется раз в два дня
-const CACHE_PERIOD = 2
-const salt = (cachePeriod) => {
-  return new Date().getUTCDate() % cachePeriod >= cachePeriod / 2 ? 'even' : 'odd'
+// Сервис-воркер: даёт читать без сети то, что читатель уже открывал.
+//
+// Страницы берутся из сети, а копия кладётся в кеш. Из кеша страница
+// отдаётся только без сети или если сеть не ответила за 4 секунды: иначе
+// читатель видел бы старую версию статьи.
+// Стили, скрипты, шрифты и картинки отдаются из кеша сразу и обновляются в
+// фоне. У стилей и скриптов в продакшне хеш в имени, так что устаревший файл
+// из кеша не попадёт на страницу с новой разметкой.
+//
+// Связанные статьи заранее не скачиваются. Прежний воркер делал так и тянул
+// десятки страниц, демок и картинок на каждый заход.
+//
+// Если воркер придётся срочно выключить, не удаляйте этот файл: браузеры уже
+// установленных воркеров перезапрашивают /sw.js и без него останутся со старым
+// кодом навсегда. Вместо удаления замените его заглушкой, которая чистит кеши
+// и снимает регистрацию, — она есть в истории файла.
+
+// Версия в имени кеша. Поднимите её, если поменялось то, что лежит в кеше:
+// при активации воркер удалит все кеши Доки с другими именами.
+const VERSION = 'v1'
+const CACHE_PREFIX = 'doka-'
+// Префикс doka-pages- читает и offline-page.js, чтобы вывести список сохранённых страниц
+const PAGES_CACHE = `${CACHE_PREFIX}pages-${VERSION}`
+const ASSETS_CACHE = `${CACHE_PREFIX}assets-${VERSION}`
+// Картинки отдельно от стилей и скриптов: после деплоя старые стили никто не запрашивает,
+// и картинки новых статей вытеснили бы их. Сохранённая раньше статья открылась бы без стилей
+const IMAGES_CACHE = `${CACHE_PREFIX}images-${VERSION}`
+// Демки из iframe отдельно от страниц: иначе они занимали бы место статей
+const DEMOS_CACHE = `${CACHE_PREFIX}demos-${VERSION}`
+
+const OFFLINE_PAGE = '/offline/'
+
+// Без предела кеш растёт с каждой открытой статьёй и с каждым деплоем: старые
+// стили и скрипты с прежними хешами никто не удаляет. Сверх предела удаляются
+// самые старые записи, порядок ключей в кеше — порядок добавления.
+const MAX_PAGES = 200
+const MAX_ASSETS = 400
+const MAX_IMAGES = 400
+const MAX_DEMOS = 200
+
+// Сколько ждать страницу из сети, прежде чем отдать сохранённую копию. На слабой
+// сети (метро, поезд) запрос висит минуту, а читатель видит белый экран.
+const NETWORK_TIMEOUT = 4000
+
+const ASSET_DESTINATIONS = ['style', 'script', 'font']
+
+// Без сети вместо несохранённой демки. Офлайн-страница с шапкой и логотипом внутри
+// статьи выглядела бы поломкой
+const DEMO_FALLBACK =
+  // Без color-scheme: демки стоят на белом фоне в обеих темах, светлый текст на нём пропал бы
+  '<!DOCTYPE html><meta charset="utf-8">' +
+  '<style>body{margin:0;padding:24px;text-align:center;font:16px/1.5 system-ui,sans-serif;opacity:.7}</style>' +
+  '<p>Без сети демо не откроется</p>'
+
+// Страница хранится под адресом без строки запроса: по ссылке с utm-метками открывается
+// та же статья, и pwa.js находит копию по обычной ссылке
+function pageKey(request) {
+  const url = new URL(request.url)
+  return url.origin + url.pathname
 }
 
-const debugStylesCacheName = 'doka-debug-styles-' + salt(CACHE_PERIOD)
-const debugScriptsCacheName = 'doka-debug-scripts-' + salt(CACHE_PERIOD)
-const assetsCacheName = 'doka-assets-' + salt(CACHE_PERIOD)
-const staticCacheName = 'doka-static-' + salt(CACHE_PERIOD)
-const dynamicCacheName = 'doka-dynamic-' + salt(CACHE_PERIOD)
-const syncFeaturedCacheName = 'doka-sync-featured-' + salt(CACHE_PERIOD)
-
-const offlinePageUrl = '/offline/'
-
-const debugStyles = [
-  '/styles/blocks/all-articles.css',
-  '/styles/blocks/answer.css',
-  '/styles/blocks/article-heading.css',
-  '/styles/blocks/article-image.css',
-  '/styles/blocks/article-indexes-list.css',
-  '/styles/blocks/article-nav.css',
-  '/styles/blocks/article.css',
-  '/styles/blocks/articles-gallery.css',
-  '/styles/blocks/articles-group.css',
-  '/styles/blocks/base-list.css',
-  '/styles/blocks/base.css',
-  '/styles/blocks/baseline.css',
-  '/styles/blocks/block-code.css',
-  '/styles/blocks/breadcrumbs.css',
-  '/styles/blocks/button.css',
-  '/styles/blocks/callout.css',
-  '/styles/blocks/code-fix.css',
-  '/styles/blocks/color-picker.css',
-  '/styles/blocks/container.css',
-  '/styles/blocks/content.css',
-  '/styles/blocks/contributors.css',
-  '/styles/blocks/cookie-notification.css',
-  '/styles/blocks/copy-button.css',
-  '/styles/blocks/details.css',
-  '/styles/blocks/doc.css',
-  '/styles/blocks/featured-article.css',
-  '/styles/blocks/featured-articles-list.css',
-  '/styles/blocks/feedback-control-list.css',
-  '/styles/blocks/feedback-form.css',
-  '/styles/blocks/figure.css',
-  '/styles/blocks/filter-group.css',
-  '/styles/blocks/filter-panel.css',
-  '/styles/blocks/float-button.css',
-  '/styles/blocks/font-theme.css',
-  '/styles/blocks/footer.css',
-  '/styles/blocks/format-block.css',
-  '/styles/blocks/github-widget.css',
-  '/styles/blocks/header.css',
-  '/styles/blocks/hotkey.css',
-  '/styles/blocks/index-block.css',
-  '/styles/blocks/index-group-list.css',
-  '/styles/blocks/index-section.css',
-  '/styles/blocks/inline-code.css',
-  '/styles/blocks/intro.css',
-  '/styles/blocks/link.css',
-  '/styles/blocks/linked-article.css',
-  '/styles/blocks/logo.css',
-  '/styles/blocks/materials-collection.css',
-  '/styles/blocks/menu-toggle.css',
-  '/styles/blocks/nav-list.css',
-  '/styles/blocks/not-found.css',
-  '/styles/blocks/notification.css',
-  '/styles/blocks/people-page.css',
-  '/styles/blocks/person-avatar.css',
-  '/styles/blocks/person-badges.css',
-  '/styles/blocks/person-grid.css',
-  '/styles/blocks/person-links-list.css',
-  '/styles/blocks/person-page.css',
-  '/styles/blocks/person.css',
-  '/styles/blocks/persons-list.css',
-  '/styles/blocks/practices.css',
-  '/styles/blocks/question-form.css',
-  '/styles/blocks/questions.css',
-  '/styles/blocks/related-articles-list.css',
-  '/styles/blocks/search-category.css',
-  '/styles/blocks/search-hit.css',
-  '/styles/blocks/search-page.css',
-  '/styles/blocks/search-result-list.css',
-  '/styles/blocks/search-tag.css',
-  '/styles/blocks/search.css',
-  '/styles/blocks/snow-toggle.css',
-  '/styles/blocks/snow.css',
-  '/styles/blocks/social-card.css',
-  '/styles/blocks/standalone-page.css',
-  '/styles/blocks/subscribe-page.css',
-  '/styles/blocks/subscribe-popup.css',
-  '/styles/blocks/suggestion-list.css',
-  '/styles/blocks/switch.css',
-  '/styles/blocks/table-wrapper.css',
-  '/styles/blocks/tag-filter.css',
-  '/styles/blocks/text-control.css',
-  '/styles/blocks/theme-toggle.css',
-  '/styles/blocks/toc.css',
-  '/styles/blocks/visually-hidden.css',
-  '/styles/blocks/vote.css',
-  '/styles/base-colors.css',
-  '/styles/blocks',
-  '/styles/code-dark-theme.css',
-  '/styles/code-light-theme.css',
-  '/styles/dark-theme.css',
-  '/styles/fonts.css',
-  '/styles/fonts.sc.css',
-  '/styles/index.css',
-  '/styles/index.sc.css',
-  '/styles/light-theme.css',
-]
-
-const debugScripts = [
-  '/scripts/core/base-component.js',
-  '/scripts/core/search-api-client.js',
-  '/scripts/core/search-commons.js',
-  '/scripts/libs/debounce.js',
-  '/scripts/libs/throttle.js',
-  '/scripts/modules/answer.js',
-  '/scripts/modules/article-aside.js',
-  '/scripts/modules/article-nav.js',
-  '/scripts/modules/articles-gallery.js',
-  '/scripts/modules/articles-index.js',
-  '/scripts/modules/code-line-numbers.js',
-  '/scripts/modules/cookie-notification.js',
-  '/scripts/modules/copy-code-snippet.js',
-  '/scripts/modules/feedback-form.js',
-  '/scripts/modules/filter-panel.js',
-  '/scripts/modules/form-cache.js',
-  '/scripts/modules/github-widget.js',
-  '/scripts/modules/header-quick-search-presenter.js',
-  '/scripts/modules/header.js',
-  '/scripts/modules/last-update.js',
-  '/scripts/modules/linked-article-navigation.js',
-  '/scripts/modules/logo.js',
-  '/scripts/modules/people.js',
-  '/scripts/modules/person-badges-tooltip.js',
-  '/scripts/modules/person-badges.js',
-  '/scripts/modules/persons-list.js',
-  '/scripts/modules/practices.js',
-  '/scripts/modules/pwa.js',
-  '/scripts/modules/question-form.js',
-  '/scripts/modules/quick-search.js',
-  '/scripts/modules/search-page-filter.js',
-  '/scripts/modules/search.js',
-  '/scripts/modules/snow-toggle.js',
-  '/scripts/modules/subscribe-form.js',
-  '/scripts/modules/subscribe-popup.js',
-  '/scripts/modules/theme-toggle.js',
-  '/scripts/modules/toc-text-crop.js',
-  '/scripts/modules/toc.js',
-  '/scripts/modules/triggers.js',
-]
-
-const assetsResources = [
-  '/fonts/graphik/graphik-medium.woff2',
-  '/fonts/graphik/graphik-regular.woff2',
-  '/fonts/graphik/graphik-regular-italic.woff2',
-  '/fonts/spot-mono/spot-mono-light.woff2',
-  '/scripts/index.js',
-  '/styles/index.css',
-  '/styles/dark-theme.css',
-  '/images/assets/cached-link.svg',
-  '/images/assets/non-cached-link.svg',
-  '/images/logo/logo-offline.svg',
-  '/images/partners/practicum.svg',
-  '/images/partners/practicum-icon.svg',
-  '/images/badges/doka-dog-help-10.svg',
-  '/images/badges/doka-dog-help-100.svg',
-  '/images/badges/doka-dog-help-5.svg',
-  '/images/badges/doka-dog-help-50.svg',
-  '/images/badges/first-contribution-small.svg',
-  '/images/badges/hackathon-practicum.svg',
-  '/images/badges/merged-pr-10.svg',
-  '/images/badges/merged-pr-100.svg',
-  '/images/badges/merged-pr-5.svg',
-  '/images/badges/merged-pr-50.svg',
-  '/images/badges/most-viewed-month-line.svg',
-  '/images/badges/most-viewed-month-zeta.svg',
-  '/images/badges/most-viewed-week-line.svg',
-  '/images/badges/most-viewed-week-zeta.svg',
-  '/images/badges/most-viewed-year-line.svg',
-  '/images/badges/most-viewed-year-zeta.svg',
-  '/images/badges/ny.svg',
-  '/images/badges/superstar.svg',
-]
-
-const staticPages = [
-  offlinePageUrl,
-  '/',
-  '/404/',
-  '/about/',
-  '/a11y/',
-  '/all/',
-  '/css/',
-  '/html/',
-  '/js/',
-  '/letuchka/',
-  '/licenses/',
-  '/people/',
-  '/recipes/',
-  '/tools/',
-  '/ylf/',
-]
-
-const cacheSettings = {
-  '.avif': { dataType: 'blob', headers: { 'Content-Type': 'image/avif' } },
-  '.bmp': { dataType: 'blob', headers: { 'Content-Type': 'image/bmp' } },
-  '.css': { dataType: 'text', headers: { 'Content-Type': 'text/css; charset=UTF-8' } },
-  '.gif': { dataType: 'blob', headers: { 'Content-Type': 'image/gif' } },
-  '.html': { dataType: 'text', headers: { 'Content-Type': 'text/html; charset=UTF-8' } },
-  '.ico': { dataType: 'blob', headers: { 'Content-Type': 'image/x-icon' } },
-  '.jpg': { dataType: 'blob', headers: { 'Content-Type': 'image/jpeg' } },
-  '.jpeg': { dataType: 'blob', headers: { 'Content-Type': 'image/jpeg' } },
-  '.js': { dataType: 'text', headers: { 'Content-Type': 'application/javascript; charset=UTF-8' } },
-  '.json': { dataType: 'json', headers: { 'Content-Type': 'application/json; charset=UTF-8' } },
-  '.mpeg': { dataType: 'blob', headers: { 'Content-Type': 'video/mpeg' } },
-  '.mp4': { dataType: 'blob', headers: { 'Content-Type': 'video/mp4' } },
-  '.png': { dataType: 'blob', headers: { 'Content-Type': 'image/png' } },
-  '.svg': { dataType: 'text', headers: { 'Content-Type': 'image/svg+xml; charset=UTF-8' } },
-  '.tiff': { dataType: 'blob', headers: { 'Content-Type': 'image/tiff' } },
-  '.webp': { dataType: 'blob', headers: { 'Content-Type': 'image/webp' } },
-  '.woff2': { dataType: 'blob', headers: { 'Content-Type': 'application/font-woff2' } },
+async function trimCache(cacheName, maxEntries) {
+  const cache = await caches.open(cacheName)
+  // Офлайн-страница кладётся один раз при установке и оказалась бы первой на удаление
+  const keys = (await cache.keys()).filter((key) => new URL(key.url).pathname !== OFFLINE_PAGE)
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - maxEntries)).map((key) => cache.delete(key)))
 }
 
-// Вспомогательные функции
-
-async function enableNavigationPreload() {
-  if (self.registration.navigationPreload) {
-    await self.registration.navigationPreload.enable()
+async function putInCache(cacheName, maxEntries, request, response) {
+  // Кешируем только целые ответы: 404 и ошибки сервера не должны подменять
+  // страницу без сети, а частичные ответы (206) Cache API не принимает.
+  // Ответ после редиректа браузер откажется показать на месте перехода по
+  // ссылке, поэтому его тоже не кладём.
+  if (!response || response.status !== 200 || response.redirected) {
+    return
   }
-}
-
-function getMimeType(path) {
-  const extension = typeof path === 'string' ? path.match(/\..+$/) : undefined
-  if (extension && Array.isArray(extension) && typeof extension[0] === 'string') {
-    const matches = extension[0].match(/^\.[a-z0-9]{2,5}/)
-    return matches ? matches[0] : ''
-  } else {
-    return '.html'
-  }
-}
-
-async function putInCache(cacheKey, request, response) {
-  const cache = await caches.open(cacheKey)
+  const cache = await caches.open(cacheName)
   await cache.put(request, response)
+  await trimCache(cacheName, maxEntries)
 }
 
-async function putInCacheWithSettings(cacheKey, request, response, extension, settings) {
-  if (settings && settings[extension] && settings[extension].dataType) {
-    switch (settings[extension].dataType) {
-      case 'blob':
-        await putInCache(
-          cacheKey,
-          request,
-          new Response(await response.blob(), { headers: settings[extension].headers }),
-        )
-        break
-      case 'json':
-        await putInCache(
-          cacheKey,
-          request,
-          new Response(await response.json(), { headers: settings[extension].headers }),
-        )
-        break
-      case 'text':
-        await putInCache(
-          cacheKey,
-          request,
-          new Response(await response.text(), { headers: settings[extension].headers }),
-        )
-        break
-      default:
-        await putInCache(
-          cacheKey,
-          request,
-          new Response(await response.text(), { headers: { 'Content-Type': 'text/plain; charset=UTF-8' } }),
-        )
-        break
-    }
+// Стили и скрипты офлайн-страницы. Имена с хешем меняются на каждом деплое,
+// поэтому список не вписан сюда, а берётся из разметки самой страницы.
+function getShellUrls(html) {
+  const urls = new Set()
+  for (const [, url] of html.matchAll(/(?:href|src)="(\/(?:styles|scripts|fonts|images)\/[^"]+)"/g)) {
+    urls.add(url)
   }
+  return [...urls]
 }
 
-async function cloneResponseInCache(cacheKey, path, preloadResponse) {
-  const request = new Request(path)
-  const response = preloadResponse.clone()
-  await putInCacheWithSettings(cacheKey, request, response, getMimeType(path), cacheSettings)
-}
-
-async function putResInCache(cacheKey, path) {
-  const request = new Request(path)
-  const response = await fetch(request)
-  await putInCacheWithSettings(cacheKey, request, response, getMimeType(path), cacheSettings)
-  return response
-}
-
-async function putResourcesInCache(cacheKey, paths) {
-  for (let i = 0; i < paths.length; i++) {
-    await putResInCache(cacheKey, paths[i])
+async function precacheOfflinePage() {
+  // HTML на сервере отдаётся без Cache-Control, и браузер мог бы взять старую копию
+  // со ссылками на стили, которые деплой уже удалил. Тогда установка упала бы на addAll.
+  const response = await fetch(OFFLINE_PAGE, { cache: 'no-cache' })
+  if (!response.ok) {
+    throw new Error(`Не удалось скачать офлайн-страницу: ${response.status}`)
   }
+  const html = await response.clone().text()
+
+  const pages = await caches.open(PAGES_CACHE)
+  await pages.put(OFFLINE_PAGE, response)
+
+  const urls = getShellUrls(html)
+  const isImage = (url) => url.startsWith('/images/')
+  const assets = await caches.open(ASSETS_CACHE)
+  const images = await caches.open(IMAGES_CACHE)
+  await assets.addAll(urls.filter((url) => !isImage(url)))
+  await images.addAll(urls.filter(isImage))
 }
 
-async function putPageInCache(cacheKey, page, loadRelated = true) {
-  const response = await putResInCache(cacheKey, page.replace(/\/#.+$/, ''))
-  if (typeof page === 'string' && page.match(/^\/(a11y|css|html|js|tools|recipes)\/.+\//)) {
-    try {
-      const pageJson = await (await fetch(`${page}index.json`)).json()
-      if (pageJson.images) {
-        await putResourcesInCache(cacheKey, pageJson.images)
-      }
-      if (pageJson.videos) {
-        await putResourcesInCache(cacheKey, pageJson.videos)
-      }
-      if (pageJson.demos) {
-        await putPagesInCache(cacheKey, pageJson.demos, false)
-      }
-      if (pageJson.cover) {
-        await putResInCache(cacheKey, pageJson.cover.desktop)
-        await putResInCache(cacheKey, pageJson.cover.mobile)
-      }
-      if (loadRelated && pageJson.links) {
-        await putPagesInCache(
-          cacheKey,
-          pageJson.links.inArticle.inside.filter((l) => !l.match('#')),
-          false,
-        )
-        await putPageInCache(cacheKey, pageJson.links.nextArticle, false)
-        await putPageInCache(cacheKey, pageJson.links.previousArticle, false)
-        await putPagesInCache(cacheKey, pageJson.links.relatedArticles, false)
-      }
-    } catch (error) {
-      console.log(error)
-    }
-  } else if (page.match(/^\/people\//)) {
-    const pageJson = await (await fetch(`${page}index.json`)).json()
-    if (pageJson.images) {
-      await putResourcesInCache(cacheKey, pageJson.images)
-    }
-    if (pageJson.links) {
-      await putResourcesInCache(cacheKey, pageJson.links)
-    }
-  }
-  return response
-}
+// Страницы и демки: сначала сеть, сохранённая копия — без сети или если сеть не ответила вовремя
+async function handleNavigation(event, { cacheName, maxEntries, getFallback }) {
+  const { request } = event
+  const key = pageKey(request)
+  const findSaved = async () =>
+    (await caches.match(key, { cacheName })) ||
+    // Адрес набрали без слеша на конце, а страница сохранена со слешем
+    (!key.endsWith('/') && (await caches.match(`${key}/`, { cacheName })))
 
-async function putPagesInCache(cacheKey, pages, loadRelated = true) {
-  if (Array.isArray(pages)) {
-    for (let i = 0; i < pages.length; i++) {
-      if (!(await caches.match(new Request(pages[i])))) {
-        await putPageInCache(cacheKey, pages[i], loadRelated)
-      }
-    }
-  }
-}
+  const fromNetwork = (async () => {
+    const response = (await event.preloadResponse) || (await fetch(request))
+    event.waitUntil(putInCache(cacheName, maxEntries, key, response.clone()))
+    return response
+  })()
+  // Если читателю уже отдана копия, свежая страница всё равно должна дойти до кеша
+  event.waitUntil(fromNetwork.catch(() => {}))
 
-// Стратегия кеширования
-async function cacheStrategyImpl({ cacheKey, request, preloadResponsePromise, fallbackUrl }) {
-  let requestedUrl = request.url
-
-  // Пробует загрузить ресурс из кеша
-  const responseFromCache = await caches.match(request)
-  if (responseFromCache) {
-    return responseFromCache
-  }
-
-  // Обрабатывает URL для кеширование страниц, если адрес заканчивается на 'index.html'
-  if (requestedUrl.endsWith('index.html')) {
-    requestedUrl = requestedUrl.replace('index.html', '')
-  }
-
-  // Пробует получить ресурс из сети, если не получилось загрузить из кеша
   try {
-    // Пробует воспользоваться предварительно загруженным ресурсом, если не получилось загрузить из кеша
-    const preloadResponse = await preloadResponsePromise
-    if (preloadResponse) {
-      cloneResponseInCache(cacheKey, requestedUrl, preloadResponse)
-      return preloadResponse
+    const timeout = new Promise((resolve) => setTimeout(resolve, NETWORK_TIMEOUT))
+    const response = await Promise.race([fromNetwork, timeout])
+    if (response) {
+      return response
     }
-
-    // Запрашиваемый пользователем ресурс загружается и помещается в кеш
-    return putResInCache(cacheKey, request)
-  } catch (error) {
-    // Если ресурс загрузить не получилось, показывается страница с уведомлением об отсутствии сети
-    const fallbackResponse = await caches.match(fallbackUrl)
-    if (fallbackResponse) {
-      return fallbackResponse
-    }
-
-    // Если такую страницу загрузить не получилось, возвращается ошибка
-    return new Response('408: Ошибка сети', {
-      status: 408,
-      headers: { 'Content-Type': 'text/plain; charset=UTF-8' },
-    })
+    return (await findSaved()) || (await fromNetwork)
+  } catch {
+    // fetch падает только без сети. Ответ сервера с ошибкой сюда не попадает
+    // и отдаётся читателю как есть.
+    return (await findSaved()) || (await getFallback()) || Response.error()
   }
 }
 
-// Слушатели
-self.addEventListener('install', async () => {
-  if (self.location.origin.startsWith('http://localhost')) {
-    await putResourcesInCache(debugStylesCacheName, debugStyles)
-    await putResourcesInCache(debugScriptsCacheName, debugScripts)
+async function handleAsset(event, cacheName, maxEntries) {
+  const { request } = event
+  const cached = await caches.match(request, { cacheName })
+  // Ответ отдаётся сразу, не дожидаясь записи в кеш: иначе картинки не грузились бы
+  // постепенно, а стили на первом заходе приходили бы позже
+  const fromNetwork = fetch(request).then((response) => {
+    event.waitUntil(putInCache(cacheName, maxEntries, request, response.clone()))
+    return response
+  })
+
+  if (cached) {
+    // Обновление в фоне: ошибка сети здесь не важна, файл уже отдан из кеша.
+    event.waitUntil(fromNetwork.catch(() => {}))
+    return cached
   }
-  await putResourcesInCache(assetsCacheName, assetsResources)
-  await putPagesInCache(staticCacheName, staticPages)
+  return fromNetwork
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(precacheOfflinePage().then(() => self.skipWaiting()))
 })
 
-self.addEventListener('activate', async () => {
-  const cacheNames = await caches.keys()
-  await enableNavigationPreload()
-  await Promise.all(
-    cacheNames
-      .filter((name) => name !== assetsCacheName)
-      .filter((name) => name !== dynamicCacheName)
-      .map((name) => caches.delete(name)),
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      // Убираем кеши прежних версий, в том числе сломанного воркера до 2026 года.
+      // Чужие кеши на том же домене не трогаем.
+      const current = [PAGES_CACHE, ASSETS_CACHE, IMAGES_CACHE, DEMOS_CACHE]
+      const cacheNames = await caches.keys()
+      await Promise.all(
+        cacheNames
+          .filter((name) => name.startsWith(CACHE_PREFIX) && !current.includes(name))
+          .map((name) => caches.delete(name)),
+      )
+
+      if (self.registration.navigationPreload) {
+        await self.registration.navigationPreload.enable()
+      }
+      await self.clients.claim()
+    })(),
   )
 })
 
-self.addEventListener('sync', async (event) => {
-  const cacheNames = await caches.keys()
+self.addEventListener('fetch', (event) => {
+  const { request } = event
+  const url = new URL(request.url)
 
-  if (event.tag === syncFeaturedCacheName && !cacheNames.includes(syncFeaturedCacheName)) {
-    const response = await fetch('/featured.json')
-    const featured = await response.json()
+  // Чужие домены (поиск, формы, метрика) и запросы с телом идут мимо воркера.
+  if (request.method !== 'GET' || url.origin !== self.location.origin) {
+    return
+  }
 
-    await putPagesInCache(
-      syncFeaturedCacheName,
-      featured.map((f) => f.link),
-      false,
+  if (request.mode === 'navigate' && request.destination === 'iframe') {
+    event.respondWith(
+      handleNavigation(event, {
+        cacheName: DEMOS_CACHE,
+        maxEntries: MAX_DEMOS,
+        getFallback: () => new Response(DEMO_FALLBACK, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }),
+      }),
     )
+  } else if (request.mode === 'navigate') {
+    event.respondWith(
+      handleNavigation(event, {
+        cacheName: PAGES_CACHE,
+        maxEntries: MAX_PAGES,
+        getFallback: () => caches.match(OFFLINE_PAGE, { cacheName: PAGES_CACHE }),
+      }),
+    )
+  } else if (request.destination === 'image') {
+    event.respondWith(handleAsset(event, IMAGES_CACHE, MAX_IMAGES))
+  } else if (ASSET_DESTINATIONS.includes(request.destination)) {
+    event.respondWith(handleAsset(event, ASSETS_CACHE, MAX_ASSETS))
   }
 })
 
-self.addEventListener('message', async (event) => {
-  await putPageInCache(dynamicCacheName, event.data)
-})
-
-self.addEventListener('fetch', async (event) => {
-  // Игнорирует запросы на другие домены
-  if (!event.request.startsWith(self.location.origin) && event.request.method === 'POST') {
-    return new Response(fetch(event.request))
+// Первую страницу браузер загрузил ещё до воркера, и та мимо кеша прошла.
+// Скрипт страницы присылает её адрес, чтобы и она открывалась без сети.
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'cache-page') {
+    return
   }
-
-  // Игнорирует кеширование Service Worker
-  if (event.request.endsWith('sw.js')) {
-    return new Response(fetch(event.request))
+  const url = new URL(event.data.url, self.location.origin)
+  if (url.origin !== self.location.origin) {
+    return
   }
-
-  // Игнорирует кеширование манифеста
-  if (event.request.endsWith('manifest.json')) {
-    return new Response(fetch(event.request))
-  }
-
-  // Игнорирует кеширование страниц с параметрами GET запроса
-  if (event.request.indexOf('.html?') > -1 || event.request.indexOf('.js?') > -1) {
-    return new Response(fetch(event.request))
-  }
-
-  event.respondWith(
-    cacheStrategyImpl({
-      cacheKey: dynamicCacheName,
-      request: event.request,
-      preloadResponsePromise: event.preloadResponse,
-      fallbackUrl: offlinePageUrl,
-    }),
+  event.waitUntil(
+    fetch(url.pathname)
+      .then((response) => putInCache(PAGES_CACHE, MAX_PAGES, url.pathname, response))
+      .catch(() => {}),
   )
 })

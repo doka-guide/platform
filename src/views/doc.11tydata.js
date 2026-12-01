@@ -34,10 +34,13 @@ function hasTag(tags, tag) {
   return (tags || []).includes(tag)
 }
 
-function assignGreaterValue(map, item, key) {
-  if (!Number.isNaN(item[key]) && Number(item[key]) > map[key]) {
-    map[key] = Number(item[key])
-  }
+function assignGreaterValue(map, list, key) {
+  list.forEach((item) => {
+    const version = (item[key] ?? '').replace('≤', '')
+    if (!Number.isNaN(version) && Number(version) > map[key]) {
+      map[key] = Number(version)
+    }
+  })
   return map
 }
 
@@ -65,6 +68,12 @@ module.exports = {
     title: function (data) {
       const { doc } = data
       return doc.data.title
+    },
+
+    // Повторяет пермалинк doc-md, чтобы агент нашёл markdown-версию по тегу в <head>
+    markdownUrl: function (data) {
+      const { doc } = data
+      return `${baseUrl}${doc.filePathStem}.md`
     },
 
     cover: function (data) {
@@ -150,7 +159,7 @@ module.exports = {
 
       const formattedPractices = await Promise.all(
         filteredPractices.map(async (p) => {
-          const practice = await p.template.inputContent
+          const practice = p.rawInput ?? ''
 
           p['isLong'] = practice.split('\n').filter((s) => s.length && s !== '\r').length > 2
           return p
@@ -207,7 +216,7 @@ module.exports = {
         filteredAnswersByQuestion[q] = []
 
         const filteredInterviews = await asyncFilter(filteredAnswersForQuestion, async (a) => {
-          const cache = await a.template._frontMatterDataCache
+          const cache = a.data
           if (cache.excluded?.includes(docId)) {
             return false
           }
@@ -224,7 +233,7 @@ module.exports = {
 
         const formattedInterviews = await Promise.all(
           filteredInterviews.map(async (a) => {
-            const article = await a.template.inputContent
+            const article = a.rawInput ?? ''
             a['isLong'] = article.split('\n').length > 2
             return a
           }),
@@ -263,9 +272,21 @@ module.exports = {
         const keys = ['chrome', 'edge', 'firefox', 'safari']
         const names = { chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox', safari: 'Safari' }
         const versions = doc.data.baseline
-          .filter((g) => Object.keys(webFeatures[g.group]).includes('status'))
+          .filter((g) => webFeatures[g.group])
           .map((g) => {
-            return webFeatures[g.group].status.support
+            const item = webFeatures[g.group]
+            let status = item.status
+            if (item.kind === 'move') {
+              status = webFeatures[item.redirect_target].status
+            } else if (item.kind === 'split') {
+              const target = item.redirect_targets.find((target) => webFeatures[target].status)
+              status = webFeatures[target].status
+            }
+            const compatData = status.by_compat_key
+            const bKeys = g.features ?? []
+            return Object.keys(compatData)
+              .filter((key) => bKeys.includes(key))
+              .map((key) => compatData[key].support)
           })
           .reduce(
             (map, item) => {
