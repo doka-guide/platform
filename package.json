@@ -92,7 +92,7 @@
     "stylelint-config-standard": "^40.0.0",
     "terser": "^5.51.4",
     "transliteration": "^2.3.5",
-    "web-features": "^3.48.0"
+    "web-features": "^3.49.0"
   },
   "overrides": {
     "glob@>=9 <14.0.6": "^14.0.7",
