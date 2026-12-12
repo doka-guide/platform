@@ -5,15 +5,7 @@ import {
   formatSectionIndex,
   normalizeArticlePath,
 } from '../webmcp-tools.js'
-
-function response(body, { status = 200 } = {}) {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-    text: async () => body,
-  }
-}
+import { response } from '../../../../test/helpers/fetch-response.js'
 
 // fetch по таблице «адрес → ответ»; неизвестный адрес — 404
 function fakeFetch(routes) {
