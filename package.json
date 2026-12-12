@@ -107,5 +107,8 @@
     "simple-git-hooks": true,
     "unrs-resolver": true,
     "vnu-jar": true
+  },
+  "dependencies": {
+    "doka-baseline": "github:vitya-ne/doka-baseline#4623f267565ec74f209090232ddbfa070134cf67"
   }
 }

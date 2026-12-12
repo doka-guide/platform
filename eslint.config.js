@@ -23,8 +23,6 @@ module.exports = [
       'src/people/**',
       'src/specials/**',
       'src/interviews/**',
-      // Собранный бандл веб-компонента: исходники и линтер живут в его репозитории
-      'src/scripts/web-components/**',
     ],
   },
 
