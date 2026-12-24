@@ -206,7 +206,7 @@ _.eleventy.js_ — основной файл для сборки. В нём пр
 - _[404.njk](https://github.com/doka-guide/platform/blob/main/src/views/404.njk)_ — страница, которая показывается, если по указанному адресу страницы нет;
 - _[all.njk](https://github.com/doka-guide/platform/blob/main/src/views/all.njk)_ — страница с индексом по всем материалам (докам, статьям);
 - _[article-index.njk](https://github.com/doka-guide/platform/blob/main/src/views/article-index.njk)_ — страницы с индексом материалов по каждому разделу;
-- _[article-index-json.njk](https://github.com/doka-guide/platform/blob/main/src/views/article-index-json.njk)_ — сокращённое содержимое раздела в формате JSON: путь, связанные материалы и краткое описание каждой доки;
+- _[article-index-json.njk](https://github.com/doka-guide/platform/blob/main/src/views/article-index-json.njk)_ — сокращённое содержимое раздела в формате JSON: путь, связанные материалы и краткое описание каждой доки. Ключ — заголовок, к повторяющимся заголовкам дописан слаг: `` `.forEach()` (array-foreach) ``;
 - _[doc.njk](https://github.com/doka-guide/platform/blob/main/src/views/doc.njk)_ — страницы с материалами;
 - _[doc-json.njk](https://github.com/doka-guide/platform/blob/main/src/views/doc-json.njk)_ — материал в формате JSON: ссылки, картинки, видео и демки, найденные в тексте;
 - _[doc-md.njk](https://github.com/doka-guide/platform/blob/main/src/views/doc-md.njk)_ — материал в формате markdown: шапка с метаданными, текст материала и советы из рубрики «На практике»;

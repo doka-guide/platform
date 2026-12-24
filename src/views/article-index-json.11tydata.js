@@ -41,7 +41,18 @@ module.exports = {
       // Отбора по тегу doka здесь нет намеренно. В коллекции раздела лежат только
       // index.md материалов, и у каждого тег doka или article. Отбор по doka
       // оставлял рецепты пустыми, а из tools — 4 материала из 92.
+      //
+      // Ключ объекта — заголовок, а в js он повторяется: `.forEach()` есть
+      // и у массива, и у Set. Одинаковые ключи затирают друг друга, поэтому
+      // к повторам дописываем слаг, иначе статья пропадает из индекса молча.
+      const titleCounts = new Map()
+      categoryArticles.forEach(({ data: { title } }) => {
+        titleCounts.set(title, (titleCounts.get(title) || 0) + 1)
+      })
+
       return categoryArticles.reduce((map, article) => {
+        const { title } = article.data
+        const key = titleCounts.get(title) > 1 ? `${title} (${article.fileSlug})` : title
         const lines = (article.rawInput ?? '').split('\n')
         const headingIndices = []
 
@@ -51,7 +62,7 @@ module.exports = {
           }
         })
 
-        map[article.data.title] = {
+        map[key] = {
           path: `/${category}/${article.fileSlug}/`,
           related: article.data.related,
           summary: lines

@@ -45,6 +45,23 @@ describe('article-index-json: сборка индекса раздела', () =>
     expect(json['Отправка формы'].path).toBe('/recipes/ajax-form/')
   })
 
+  it('сохраняет статьи с одинаковым заголовком', () => {
+    const json = computeJson(
+      [
+        article({ slug: 'array-foreach', title: '`.forEach()`' }),
+        article({ slug: 'set-foreach', title: '`.forEach()`' }),
+        article({ slug: 'array-map', title: '`.map()`' }),
+      ],
+      'js',
+    )
+
+    expect(Object.entries(json).map(([key, { path }]) => [key, path])).toEqual([
+      ['`.forEach()` (array-foreach)', '/js/array-foreach/'],
+      ['`.forEach()` (set-foreach)', '/js/set-foreach/'],
+      ['`.map()`', '/js/array-map/'],
+    ])
+  })
+
   it('складывает путь из раздела и слага', () => {
     const json = computeJson([article({ slug: 'display', title: '`display`' })], 'css')
 
