@@ -1,3 +1,15 @@
+// Подзаголовки статьи: по ним поиск MCP-сервера находит темы, которых нет
+// в заголовке. «Замыкание» живёт внутри «Областей видимости». Блоки кода
+// выкидываем: в них с решётки начинаются комментарии и примеры markdown.
+function getHeadings(text) {
+  return text
+    .replace(/^ *(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ *\1 *$/gm, '')
+    .split('\n')
+    .filter((line) => /^#{2,6} /.test(line))
+    .map((line) => line.replace(/^#+ /, '').trim())
+    .filter((heading) => heading !== 'Кратко')
+}
+
 module.exports = {
   pagination: {
     data: 'collections.articleIndexes',
@@ -69,6 +81,7 @@ module.exports = {
             .slice(0, headingIndices[1])
             .filter((line) => line !== '')
             .filter((line) => line !== '## Кратко'),
+          headings: getHeadings(article.rawInput ?? ''),
         }
 
         return map
