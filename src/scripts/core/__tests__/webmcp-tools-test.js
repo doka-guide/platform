@@ -82,6 +82,12 @@ describe('search_doka', () => {
     expect(textOf(result)).toContain('/css/flex-wrap/')
   })
 
+  test('экранирует дефис, на котором поиск падает', async () => {
+    const { tools, fetch } = setup({ routes: { 'https://search.doka.guide/?search=border%252Dradius': [] } })
+    await tools.search_doka.execute({ query: 'border-radius' })
+    expect(fetch.calls[0].url).toBe('https://search.doka.guide/?search=border%252Dradius')
+  })
+
   test('падение поиска отдаёт ошибку агенту', async () => {
     const { tools } = setup()
     await expect(tools.search_doka.execute({ query: 'flex' })).rejects.toThrow('404')

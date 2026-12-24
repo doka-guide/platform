@@ -6,6 +6,8 @@
 // Всё внешнее (fetch, подтверждение, адрес страницы) приходит снаружи,
 // поэтому инструменты проверяются тестами без браузера.
 
+import { escapeSearchQuery } from './search-api-client.js'
+
 export const SECTIONS = {
   css: 'CSS',
   html: 'HTML',
@@ -142,7 +144,7 @@ export function createTools({ fetch, confirm, location }) {
       annotations: { readOnlyHint: true },
       async execute({ query, section, limit = 8 }) {
         const url = new URL(SEARCH_URL)
-        url.searchParams.set('search', query)
+        url.searchParams.set('search', escapeSearchQuery(query))
         if (section) {
           url.searchParams.set('category', section)
         }
