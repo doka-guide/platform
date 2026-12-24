@@ -17,8 +17,15 @@
   list-style: none;
 }
 
+/* Место под плашку до загрузки скрипта: на узких экранах браузеры переносятся на вторую строку */
 doka-baseline {
-  min-height: 56px;
+  min-height: 94px;
+}
+
+@media (width >= 550px) {
+  doka-baseline {
+    min-height: 56px;
+  }
 }
 
 @media (width >= 768px) {
