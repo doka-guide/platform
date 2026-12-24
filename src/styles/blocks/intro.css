@@ -69,19 +69,21 @@
 }
 
 /*
-  Команду не переносим: разорванную строку легко скопировать с лишним пробелом.
-  На узком экране она прокручивается внутри своей плашки.
+  Строку читает агент, а не терминал, поэтому на узком экране её можно
+  переносить: так видно название пакета целиком.
 */
 .intro__command {
   flex-basis: 100%;
   min-width: 0;
   padding: 0.5em 0.75em;
-  overflow-x: auto;
-  white-space: nowrap;
   font-family: var(--font-family);
   font-size: var(--font-size-s);
   border-radius: 6px;
   background-color: hsl(var(--color-fade));
+}
+
+.intro__package {
+  white-space: nowrap;
 }
 
 .intro__logo {
