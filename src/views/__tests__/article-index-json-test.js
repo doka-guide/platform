@@ -45,6 +45,23 @@ describe('article-index-json: сборка индекса раздела', () =>
     expect(json['Отправка формы'].path).toBe('/recipes/ajax-form/')
   })
 
+  it('сохраняет статьи с одинаковым заголовком', () => {
+    const json = computeJson(
+      [
+        article({ slug: 'array-foreach', title: '`.forEach()`' }),
+        article({ slug: 'set-foreach', title: '`.forEach()`' }),
+        article({ slug: 'array-map', title: '`.map()`' }),
+      ],
+      'js',
+    )
+
+    expect(Object.entries(json).map(([key, { path }]) => [key, path])).toEqual([
+      ['`.forEach()` (array-foreach)', '/js/array-foreach/'],
+      ['`.forEach()` (set-foreach)', '/js/set-foreach/'],
+      ['`.map()`', '/js/array-map/'],
+    ])
+  })
+
   it('складывает путь из раздела и слага', () => {
     const json = computeJson([article({ slug: 'display', title: '`display`' })], 'css')
 
@@ -62,6 +79,15 @@ describe('article-index-json: сборка индекса раздела', () =>
     const json = computeJson([article({ slug: 'display', title: '`display`', body })])
 
     expect(json['`display`'].summary).toEqual(['Первое предложение.'])
+  })
+
+  it('собирает подзаголовки и пропускает решётки в блоках кода', () => {
+    const body = ['## Кратко', '', '## Как понять', '', '```bash', '## комментарий', '```', '', '### Замыкание'].join(
+      '\n',
+    )
+    const json = computeJson([article({ slug: 'closures', title: 'Области видимости', body })], 'js')
+
+    expect(json['Области видимости'].headings).toEqual(['Как понять', 'Замыкание'])
   })
 
   it('не падает, когда 11ty зондирует поле через Proxy', () => {

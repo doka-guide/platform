@@ -1,3 +1,9 @@
+// На запрос с дефисом поиск отвечает ошибкой 502 или пустым списком, поэтому
+// экранируем спецсимволы ещё до того, как запрос закодируют для адреса
+export function escapeSearchQuery(query) {
+  return query.replaceAll('+', '%2B').replaceAll('-', '%2D')
+}
+
 class SearchAPIClient {
   constructor(url) {
     this.url = url
@@ -7,7 +13,7 @@ class SearchAPIClient {
   search(query, filters = []) {
     let url = new URL(this.url)
     let params = new URLSearchParams(url.search)
-    params.append('search', query.replaceAll('+', '%2B').replaceAll('-', '%2D'))
+    params.append('search', escapeSearchQuery(query))
     filters.forEach((f) => {
       params.append(f.key, f.val)
     })
