@@ -60,6 +60,7 @@
     "babel-jest": "^30.5.2",
     "browserslist": "^4.28.8",
     "cross-env": "^10.1.0",
+    "doka-baseline": "github:vitya-ne/doka-baseline#eaa5fd797b5a806e5a27752840e94617ea782945",
     "dotenv": "^17.4.2",
     "editorconfig-checker": "^7.0.0",
     "emoji-regex": "^10.3.0",

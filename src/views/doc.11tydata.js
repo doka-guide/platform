@@ -3,6 +3,7 @@ const { baseUrl } = require('../../config/constants')
 const { titleFormatter } = require('../libs/title-formatter/title-formatter')
 const roleCollection = require('../libs/role-constructor/collection.json')
 const transformArticleData = require('../scripts/modules/transform-article-data.js')
+const { getBaseline } = require('../libs/baseline/baseline')
 
 function getPersons(personGetter) {
   return function (data) {
@@ -32,16 +33,6 @@ function getPopulatedPersons(personKey) {
 
 function hasTag(tags, tag) {
   return (tags || []).includes(tag)
-}
-
-function assignGreaterValue(map, list, key) {
-  list.forEach((item) => {
-    const version = (item[key] ?? '').replace('≤', '')
-    if (!Number.isNaN(version) && Number(version) > map[key]) {
-      map[key] = Number(version)
-    }
-  })
-  return map
 }
 
 const asyncFilter = async (arr, predicate) => {
@@ -267,57 +258,17 @@ module.exports = {
 
     baseline: function (data) {
       const { doc, collections, hasBaseline } = data
+      // Коллекцию читаем до раннего выхода: по этому обращению Eleventy понимает,
+      // что baseline зависит от коллекций, и считает его после их сборки
       const { webFeatures } = collections
-      if (hasBaseline) {
-        const keys = ['chrome', 'edge', 'firefox', 'safari']
-        const names = { chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox', safari: 'Safari' }
-        const versions = doc.data.baseline
-          .filter((g) => webFeatures[g.group])
-          .map((g) => {
-            const item = webFeatures[g.group]
-            let status = item.status
-            if (item.kind === 'move') {
-              status = webFeatures[item.redirect_target].status
-            } else if (item.kind === 'split') {
-              const target = item.redirect_targets.find((target) => webFeatures[target].status)
-              status = webFeatures[target].status
-            }
-            const compatData = status.by_compat_key
-            const bKeys = g.features ?? []
-            return Object.keys(compatData)
-              .filter((key) => bKeys.includes(key))
-              .map((key) => compatData[key].support)
-          })
-          .reduce(
-            (map, item) => {
-              for (const key of keys) {
-                assignGreaterValue(map, item, key)
-              }
-              return map
-            },
-            { chrome: 0, edge: 0, firefox: 0, safari: 0 },
-          )
-        const supported = Object.keys(versions).reduce(
-          (map, item) => {
-            if (versions[item] === 0) {
-              map[item] = false
-            }
-            return map
-          },
-          { chrome: true, edge: true, firefox: true, safari: true },
-        )
-        const flagged = { chrome: false, edge: false, firefox: false, safari: false }
-        const preview = { chrome: false, edge: false, firefox: false, safari: false }
-        return {
-          keys,
-          names,
-          versions,
-          flagged,
-          supported,
-          preview,
-        }
+      if (!hasBaseline) {
+        return {}
       }
-      return {}
+      const baseline = getBaseline(doc.data.baseline, webFeatures)
+      if (!baseline) {
+        return {}
+      }
+      return { ...baseline, versions: JSON.stringify(baseline.versions) }
     },
 
     documentTitle: function (data) {
